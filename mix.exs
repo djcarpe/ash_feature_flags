@@ -2,7 +2,7 @@ defmodule AshFeatureFlags.MixProject do
   use Mix.Project
 
   @version "0.1.0"
-  @source_url "https://github.com/your-org/ash_feature_flags"
+  @source_url "https://github.com/djcarpe/ash_feature_flags"
 
   def project do
     [
