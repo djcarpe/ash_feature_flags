@@ -9,7 +9,11 @@ defmodule AshFeatureFlags.DataLayers.CodegenTest do
   alias AshFeatureFlags.Test.{InstallerCodegen, InstallerPg, InstallerSqlite}
 
   defp read_migrations(dir) do
-    dir |> Path.join("*.exs") |> Path.wildcard() |> Enum.sort() |> Enum.map_join("\n", &File.read!/1)
+    dir
+    |> Path.join("*.exs")
+    |> Path.wildcard()
+    |> Enum.sort()
+    |> Enum.map_join("\n", &File.read!/1)
   end
 
   test "regenerating the Postgres migrations produces no changes" do
@@ -21,7 +25,9 @@ defmodule AshFeatureFlags.DataLayers.CodegenTest do
   end
 
   test "the check fails when the snapshots are missing" do
-    tmp = Path.join(System.tmp_dir!(), "aff_installer_codegen_#{System.unique_integer([:positive])}")
+    tmp =
+      Path.join(System.tmp_dir!(), "aff_installer_codegen_#{System.unique_integer([:positive])}")
+
     on_exit(fn -> File.rm_rf!(tmp) end)
 
     capture_io(fn ->
@@ -45,14 +51,20 @@ defmodule AshFeatureFlags.DataLayers.CodegenTest do
 
     assert migrations =~ "create table(:installer_flags"
     assert migrations =~ "create table(:installer_flag_audits"
-    assert migrations =~ ~s{create unique_index(:installer_flags, [:key], name: "installer_flags_unique_key_index")}
+
+    assert migrations =~
+             ~s{create unique_index(:installer_flags, [:key], name: "installer_flags_unique_key_index")}
+
     # attribute multitenancy: the unique index is per tenant
     assert migrations =~ "unique_index(:installer_org_flags, [:org_id, :key]"
     assert migrations =~ "add(:rules, {:array, :map}, null: false, default: [])"
     assert migrations =~ "add(:version, :bigint, null: false, default: 1)"
 
     tenant_migrations = read_migrations(Path.join(InstallerPg.root(), "tenant_migrations"))
-    assert tenant_migrations =~ "create table(:installer_schema_flags, primary_key: false, prefix: prefix())"
+
+    assert tenant_migrations =~
+             "create table(:installer_schema_flags, primary_key: false, prefix: prefix())"
+
     refute migrations =~ "installer_schema_flags"
   end
 
@@ -61,6 +73,8 @@ defmodule AshFeatureFlags.DataLayers.CodegenTest do
 
     assert migrations =~ "create table(:installer_flags"
     assert migrations =~ "create table(:installer_flag_audits"
-    assert migrations =~ ~s{unique_index(:installer_flags, [:key], name: "installer_flags_unique_key_index")}
+
+    assert migrations =~
+             ~s{unique_index(:installer_flags, [:key], name: "installer_flags_unique_key_index")}
   end
 end

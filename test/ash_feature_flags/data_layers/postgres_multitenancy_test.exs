@@ -39,7 +39,9 @@ defmodule AshFeatureFlags.DataLayers.PostgresMultitenancyTest do
     :telemetry.attach(
       handler,
       [:ash_feature_flags, :store, :fetch, :stop],
-      fn _event, _measurements, metadata, _ -> send(test_pid, {:store_fetch, metadata.instance, metadata.key}) end,
+      fn _event, _measurements, metadata, _ ->
+        send(test_pid, {:store_fetch, metadata.instance, metadata.key})
+      end,
       nil
     )
 
@@ -57,7 +59,9 @@ defmodule AshFeatureFlags.DataLayers.PostgresMultitenancyTest do
       create!(OrgFlag, "globex", %{key: "beta", enabled: false})
 
       assert {:error, %Ash.Error.Invalid{}} =
-               OrgFlag |> Ash.Changeset.for_create(:create, %{key: "beta"}, tenant: "acme") |> Ash.create()
+               OrgFlag
+               |> Ash.Changeset.for_create(:create, %{key: "beta"}, tenant: "acme")
+               |> Ash.create()
 
       assert [%{org_id: "acme"}] = Ash.read!(OrgFlag, tenant: "acme")
     end
@@ -80,7 +84,9 @@ defmodule AshFeatureFlags.DataLayers.PostgresMultitenancyTest do
 
       # a change in one tenant invalidates that tenant's entry only
       globex |> Ash.Changeset.for_update(:enable, %{}, tenant: "globex") |> Ash.update!()
-      assert_receive {:ash_feature_flags, OrgFlags, %Event{type: :updated, key: "beta", tenant: "globex", version: 2}}
+
+      assert_receive {:ash_feature_flags, OrgFlags,
+                      %Event{type: :updated, key: "beta", tenant: "globex", version: 2}}
 
       assert OrgFlags.enabled?("beta", tenant: "globex")
       assert_received {:store_fetch, OrgFlags, "beta"}
@@ -96,7 +102,9 @@ defmodule AshFeatureFlags.DataLayers.PostgresMultitenancyTest do
       assert Map.keys(OrgFlags.evaluate_all(tenant: "globex")) == ["b"]
 
       assert [%{key: "a"}] =
-               OrgFlag |> Ash.ActionInput.for_action(:evaluate_all, %{}, tenant: "acme") |> Ash.run_action!()
+               OrgFlag
+               |> Ash.ActionInput.for_action(:evaluate_all, %{}, tenant: "acme")
+               |> Ash.run_action!()
     end
 
     test "Store.Ash writes go to the given tenant" do
@@ -113,8 +121,11 @@ defmodule AshFeatureFlags.DataLayers.PostgresMultitenancyTest do
       create!(SchemaFlag, "tenant_acme", %{key: "beta", enabled: true})
       create!(SchemaFlag, "tenant_globex", %{key: "beta", enabled: false})
 
-      assert %{rows: [[1]]} = Repo.query!(~s[SELECT count(*) FROM "tenant_acme".installer_schema_flags], [])
-      assert %{rows: [[1]]} = Repo.query!(~s[SELECT count(*) FROM "tenant_globex".installer_schema_flags], [])
+      assert %{rows: [[1]]} =
+               Repo.query!(~s[SELECT count(*) FROM "tenant_acme".installer_schema_flags], [])
+
+      assert %{rows: [[1]]} =
+               Repo.query!(~s[SELECT count(*) FROM "tenant_globex".installer_schema_flags], [])
 
       assert {:error, %Ash.Error.Invalid{}} =
                SchemaFlag
@@ -147,8 +158,11 @@ defmodule AshFeatureFlags.DataLayers.PostgresMultitenancyTest do
       create!(SchemaFlag, "tenant_globex", %{key: "gone", enabled: true})
       assert SchemaFlags.enabled?("gone", tenant: "tenant_acme")
 
-      :ok = acme |> Ash.Changeset.for_destroy(:destroy, %{}, tenant: "tenant_acme") |> Ash.destroy!()
-      assert_receive {:ash_feature_flags, SchemaFlags, %Event{type: :deleted, key: "gone", tenant: "tenant_acme"}}
+      :ok =
+        acme |> Ash.Changeset.for_destroy(:destroy, %{}, tenant: "tenant_acme") |> Ash.destroy!()
+
+      assert_receive {:ash_feature_flags, SchemaFlags,
+                      %Event{type: :deleted, key: "gone", tenant: "tenant_acme"}}
 
       assert %{error: :flag_not_found} = SchemaFlags.evaluate("gone", tenant: "tenant_acme")
       assert SchemaFlags.enabled?("gone", tenant: "tenant_globex")

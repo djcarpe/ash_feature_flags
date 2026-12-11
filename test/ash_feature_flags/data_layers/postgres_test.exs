@@ -57,10 +57,13 @@ defmodule AshFeatureFlags.DataLayers.PostgresTest do
       assert flag.default_variant == "on"
       assert flag.off_variant == "off"
 
-      assert [%{action: "create", version: 1, before: nil, after: after_snapshot}] = Ash.read!(FlagAudit)
+      assert [%{action: "create", version: 1, before: nil, after: after_snapshot}] =
+               Ash.read!(FlagAudit)
+
       assert after_snapshot["key"] == "new-checkout"
 
-      assert_receive {:ash_feature_flags, Flags, %Event{type: :created, key: "new-checkout", version: 1}}
+      assert_receive {:ash_feature_flags, Flags,
+                      %Event{type: :created, key: "new-checkout", version: 1}}
     end
 
     test "update, enable, disable, archive, unarchive and destroy bump the version and are audited" do
@@ -92,15 +95,32 @@ defmodule AshFeatureFlags.DataLayers.PostgresTest do
                {"destroy", 6}
              ]
 
-      for {type, version} <- [created: 1, updated: 2, updated: 3, updated: 4, updated: 5, updated: 6, deleted: 7] do
-        assert_receive {:ash_feature_flags, Flags, %Event{type: ^type, key: "lifecycle", version: ^version}}
+      for {type, version} <- [
+            created: 1,
+            updated: 2,
+            updated: 3,
+            updated: 4,
+            updated: 5,
+            updated: 6,
+            deleted: 7
+          ] do
+        assert_receive {:ash_feature_flags, Flags,
+                        %Event{type: ^type, key: "lifecycle", version: ^version}}
       end
     end
 
     test "the by_key read action and the generic evaluate actions read from Postgres" do
-      create!(%{key: "theme", kind: :string, variants: %{"light" => "light", "dark" => "dark"}, default_variant: "dark", off_variant: "light", enabled: true})
+      create!(%{
+        key: "theme",
+        kind: :string,
+        variants: %{"light" => "light", "dark" => "dark"},
+        default_variant: "dark",
+        off_variant: "light",
+        enabled: true
+      })
 
-      assert %{key: "theme"} = Flag |> Ash.Query.for_read(:by_key, %{key: "theme"}) |> Ash.read_one!()
+      assert %{key: "theme"} =
+               Flag |> Ash.Query.for_read(:by_key, %{key: "theme"}) |> Ash.read_one!()
 
       assert %{value: "dark", variant: "dark"} =
                Flag |> Ash.ActionInput.for_action(:evaluate, %{key: "theme"}) |> Ash.run_action!()
@@ -133,7 +153,9 @@ defmodule AshFeatureFlags.DataLayers.PostgresTest do
 
     test "a failing audit insert rolls the flag write back" do
       assert {:error, error} =
-               StrictFlag |> Ash.Changeset.for_create(:create, %{key: "reject-me"}) |> Ash.create()
+               StrictFlag
+               |> Ash.Changeset.for_create(:create, %{key: "reject-me"})
+               |> Ash.create()
 
       assert Exception.message(error) =~ "audit refused"
       assert count("installer_strict_flags") == 0
@@ -154,7 +176,9 @@ defmodule AshFeatureFlags.DataLayers.PostgresTest do
         rules: [
           %{
             "id" => "staff",
-            "conditions" => [%{"attribute" => "email", "operator" => "ends_with", "values" => ["@acme.com"]}],
+            "conditions" => [
+              %{"attribute" => "email", "operator" => "ends_with", "values" => ["@acme.com"]}
+            ],
             "variant" => "on"
           }
         ]
@@ -162,7 +186,10 @@ defmodule AshFeatureFlags.DataLayers.PostgresTest do
 
       assert Flags.enabled?("beta", attributes: %{"email" => "ann@acme.com"})
       refute Flags.enabled?("beta", attributes: %{"email" => "bob@example.com"})
-      assert %{reason: :targeting_match, rule_id: "staff"} = Flags.evaluate("beta", attributes: %{"email" => "ann@acme.com"})
+
+      assert %{reason: :targeting_match, rule_id: "staff"} =
+               Flags.evaluate("beta", attributes: %{"email" => "ann@acme.com"})
+
       assert %{error: :flag_not_found} = Flags.evaluate("missing")
       assert %{"beta" => %{value: false}} = Flags.evaluate_all()
     end
@@ -172,13 +199,20 @@ defmodule AshFeatureFlags.DataLayers.PostgresTest do
       refute Flags.enabled?("cached")
 
       flag |> Ash.Changeset.for_update(:enable, %{}) |> Ash.update!()
-      assert_receive {:ash_feature_flags, Flags, %Event{type: :updated, key: "cached", version: 2}}
+
+      assert_receive {:ash_feature_flags, Flags,
+                      %Event{type: :updated, key: "cached", version: 2}}
+
       assert Flags.enabled?("cached")
     end
 
     test "put_flag and delete_flag write through the resource actions" do
-      assert {:ok, %AshFeatureFlags.Flag{key: "via-store", version: 1}} = Flags.put_flag(%{key: "via-store", enabled: true})
-      assert {:ok, %AshFeatureFlags.Flag{version: 2, enabled: false}} = Flags.put_flag(%{key: "via-store", enabled: false})
+      assert {:ok, %AshFeatureFlags.Flag{key: "via-store", version: 1}} =
+               Flags.put_flag(%{key: "via-store", enabled: true})
+
+      assert {:ok, %AshFeatureFlags.Flag{version: 2, enabled: false}} =
+               Flags.put_flag(%{key: "via-store", enabled: false})
+
       assert audit_actions("via-store") == [{"create", 1}, {"update", 2}]
 
       assert :ok = Flags.delete_flag("via-store")
@@ -269,8 +303,13 @@ defmodule AshFeatureFlags.DataLayers.PostgresTest do
 
       assert result.status == :success, inspect(result.errors)
       assert Enum.map(result.records, & &1.version) == [2, 2]
-      assert_received {:ash_feature_flags, Flags, %Event{type: :updated, key: "bulk-1", version: 2}}
-      assert_received {:ash_feature_flags, Flags, %Event{type: :updated, key: "bulk-2", version: 2}}
+
+      assert_received {:ash_feature_flags, Flags,
+                       %Event{type: :updated, key: "bulk-1", version: 2}}
+
+      assert_received {:ash_feature_flags, Flags,
+                       %Event{type: :updated, key: "bulk-2", version: 2}}
+
       assert Flags.enabled?("bulk-1")
       assert audit_actions("bulk-1") == [{"create", 1}, {"enable", 2}]
     end
@@ -301,7 +340,11 @@ defmodule AshFeatureFlags.DataLayers.PostgresTest do
       result =
         Flag
         |> Ash.Query.filter(key in ["gone-1", "gone-2"])
-        |> Ash.bulk_destroy(:destroy, %{}, notify?: true, strategy: [:atomic, :stream], return_errors?: true)
+        |> Ash.bulk_destroy(:destroy, %{},
+          notify?: true,
+          strategy: [:atomic, :stream],
+          return_errors?: true
+        )
 
       assert result.status == :success
       assert_received {:ash_feature_flags, Flags, %Event{type: :deleted, key: "gone-1"}}

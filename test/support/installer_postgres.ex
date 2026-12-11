@@ -71,7 +71,11 @@ defmodule AshFeatureFlags.Test.InstallerPg do
   @doc "Runs the committed (non-tenant) migrations against the started repo."
   @spec migrate!() :: :ok
   def migrate! do
-    Ecto.Migrator.run(__MODULE__.Repo, migrations(Path.join(@root, "migrations")), :up, all: true, log: false)
+    Ecto.Migrator.run(__MODULE__.Repo, migrations(Path.join(@root, "migrations")), :up,
+      all: true,
+      log: false
+    )
+
     :ok
   end
 
@@ -151,7 +155,10 @@ defmodule AshFeatureFlags.Test.InstallerPg.Repo do
   @impl AshPostgres.Repo
   def all_tenants do
     %{rows: rows} =
-      query!("SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE 'tenant_%'", [])
+      query!(
+        "SELECT schema_name FROM information_schema.schemata WHERE schema_name LIKE 'tenant_%'",
+        []
+      )
 
     List.flatten(rows)
   end
@@ -180,7 +187,7 @@ defmodule AshFeatureFlags.Test.InstallerPg.FlagAudit do
 
   postgres do
     table "installer_flag_audits"
-    repo AshFeatureFlags.Test.InstallerPg.Repo
+    repo(AshFeatureFlags.Test.InstallerPg.Repo)
   end
 end
 
@@ -197,7 +204,7 @@ defmodule AshFeatureFlags.Test.InstallerPg.Flag do
 
   postgres do
     table "installer_flags"
-    repo AshFeatureFlags.Test.InstallerPg.Repo
+    repo(AshFeatureFlags.Test.InstallerPg.Repo)
   end
 end
 
@@ -212,7 +219,7 @@ defmodule AshFeatureFlags.Test.InstallerPg.StrictAudit do
 
   postgres do
     table "installer_strict_audits"
-    repo AshFeatureFlags.Test.InstallerPg.Repo
+    repo(AshFeatureFlags.Test.InstallerPg.Repo)
   end
 
   actions do
@@ -245,7 +252,7 @@ defmodule AshFeatureFlags.Test.InstallerPg.StrictFlag do
 
   postgres do
     table "installer_strict_flags"
-    repo AshFeatureFlags.Test.InstallerPg.Repo
+    repo(AshFeatureFlags.Test.InstallerPg.Repo)
   end
 end
 
@@ -260,7 +267,7 @@ defmodule AshFeatureFlags.Test.InstallerPg.OrgFlag do
 
   postgres do
     table "installer_org_flags"
-    repo AshFeatureFlags.Test.InstallerPg.Repo
+    repo(AshFeatureFlags.Test.InstallerPg.Repo)
   end
 
   multitenancy do
@@ -283,7 +290,7 @@ defmodule AshFeatureFlags.Test.InstallerPg.SchemaFlag do
 
   postgres do
     table "installer_schema_flags"
-    repo AshFeatureFlags.Test.InstallerPg.Repo
+    repo(AshFeatureFlags.Test.InstallerPg.Repo)
   end
 
   multitenancy do

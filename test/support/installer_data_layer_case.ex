@@ -42,8 +42,17 @@ defmodule AshFeatureFlags.Test.InstallerDataLayerCase do
 
       test "create stores a flag with defaults and an audit entry" do
         flag = shared_create!(%{key: "shared-create", description: "d", tags: ["a"]})
-        assert %{version: 1, enabled: false, variants: %{"on" => true, "off" => false}, tags: ["a"]} = flag
-        assert %{key: "shared-create", default_variant: "on", rules: []} = Ash.get!(@flag, flag.id)
+
+        assert %{
+                 version: 1,
+                 enabled: false,
+                 variants: %{"on" => true, "off" => false},
+                 tags: ["a"]
+               } = flag
+
+        assert %{key: "shared-create", default_variant: "on", rules: []} =
+                 Ash.get!(@flag, flag.id)
+
         assert shared_audit("shared-create") == [{"create", 1}]
       end
 
@@ -77,6 +86,7 @@ defmodule AshFeatureFlags.Test.InstallerDataLayerCase do
         assert Enum.any?(errors, fn error ->
                  Map.get(error, :field) == :key or :key in (Map.get(error, :fields) || [])
                end)
+
         assert length(Ash.read!(@flag, page: false)) == 1
       end
 
@@ -84,7 +94,9 @@ defmodule AshFeatureFlags.Test.InstallerDataLayerCase do
         rules = [
           %{
             "id" => "nl",
-            "conditions" => [%{"attribute" => "country", "operator" => "in", "values" => ["NL", "BE"]}],
+            "conditions" => [
+              %{"attribute" => "country", "operator" => "in", "values" => ["NL", "BE"]}
+            ],
             "variant" => "b"
           }
         ]
@@ -120,7 +132,9 @@ defmodule AshFeatureFlags.Test.InstallerDataLayerCase do
             rules: [
               %{
                 "id" => "nl",
-                "conditions" => [%{"attribute" => "country", "operator" => "eq", "values" => ["NL"]}],
+                "conditions" => [
+                  %{"attribute" => "country", "operator" => "eq", "values" => ["NL"]}
+                ],
                 "variant" => "green"
               }
             ]
@@ -137,13 +151,19 @@ defmodule AshFeatureFlags.Test.InstallerDataLayerCase do
         assert_receive {:ash_feature_flags, @instance,
                         %AshFeatureFlags.Event{type: :updated, key: "shared-eval", version: 2}}
 
-        assert %{reason: :disabled, value: "blue"} = @instance.evaluate("shared-eval", attributes: %{"country" => "NL"})
+        assert %{reason: :disabled, value: "blue"} =
+                 @instance.evaluate("shared-eval", attributes: %{"country" => "NL"})
       end
 
       test "put_flag and delete_flag go through the resource actions" do
-        assert {:ok, %AshFeatureFlags.Flag{version: 1}} = @instance.put_flag(%{key: "shared-put", enabled: true})
+        assert {:ok, %AshFeatureFlags.Flag{version: 1}} =
+                 @instance.put_flag(%{key: "shared-put", enabled: true})
+
         assert @instance.enabled?("shared-put")
-        assert {:ok, %AshFeatureFlags.Flag{version: 2}} = @instance.put_flag(%{key: "shared-put", enabled: false})
+
+        assert {:ok, %AshFeatureFlags.Flag{version: 2}} =
+                 @instance.put_flag(%{key: "shared-put", enabled: false})
+
         refute @instance.enabled?("shared-put")
         assert :ok = @instance.delete_flag("shared-put")
         assert %{error: :flag_not_found} = @instance.evaluate("shared-put")
@@ -154,7 +174,9 @@ defmodule AshFeatureFlags.Test.InstallerDataLayerCase do
         shared_create!(%{key: "shared-action", enabled: true})
 
         assert %{value: true} =
-                 @flag |> Ash.ActionInput.for_action(:evaluate, %{key: "shared-action"}) |> Ash.run_action!()
+                 @flag
+                 |> Ash.ActionInput.for_action(:evaluate, %{key: "shared-action"})
+                 |> Ash.run_action!()
 
         assert [%{key: "shared-action", value: true}] =
                  @flag |> Ash.ActionInput.for_action(:evaluate_all, %{}) |> Ash.run_action!()

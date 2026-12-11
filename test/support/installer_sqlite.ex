@@ -18,9 +18,20 @@ defmodule AshFeatureFlags.Test.InstallerSqlite do
   @doc "Points the repo at a fresh database file and returns its path."
   @spec reset_database!() :: String.t()
   def reset_database! do
-    path = Path.join(System.tmp_dir!(), "aff_installer_sqlite_#{System.unique_integer([:positive])}.db")
+    path =
+      Path.join(
+        System.tmp_dir!(),
+        "aff_installer_sqlite_#{System.unique_integer([:positive])}.db"
+      )
+
     for suffix <- ["", "-wal", "-shm"], do: File.rm(path <> suffix)
-    Application.put_env(:ash_feature_flags, __MODULE__.Repo, database: path, pool_size: 1, log: false)
+
+    Application.put_env(:ash_feature_flags, __MODULE__.Repo,
+      database: path,
+      pool_size: 1,
+      log: false
+    )
+
     path
   end
 
@@ -61,7 +72,7 @@ defmodule AshFeatureFlags.Test.InstallerSqlite.FlagAudit do
 
   sqlite do
     table "installer_flag_audits"
-    repo AshFeatureFlags.Test.InstallerSqlite.Repo
+    repo(AshFeatureFlags.Test.InstallerSqlite.Repo)
   end
 end
 
@@ -78,7 +89,7 @@ defmodule AshFeatureFlags.Test.InstallerSqlite.Flag do
 
   sqlite do
     table "installer_flags"
-    repo AshFeatureFlags.Test.InstallerSqlite.Repo
+    repo(AshFeatureFlags.Test.InstallerSqlite.Repo)
   end
 end
 
