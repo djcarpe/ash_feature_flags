@@ -20,7 +20,7 @@
  */
 
 import type { useSyncExternalStore as UseSyncExternalStore } from "react";
-import type { FlagClient, FlagSnapshot, FlagStatus, FlagValue } from "./ash_feature_flags.js";
+import type { FlagClient, FlagSnapshot, FlagStatus, FlagValue, Widen } from "./ash_feature_flags.js";
 
 /** The part of the React module the hooks need. */
 export interface ReactLike {
@@ -29,7 +29,7 @@ export interface ReactLike {
 
 export interface FlagHooks {
   /** The flag's value (see `FlagClient.getValue`); re-renders when it changes. */
-  useFlag<T extends FlagValue>(key: string, defaultValue: T): T;
+  useFlag<T extends FlagValue>(key: string, defaultValue: T): Widen<T>;
   /** Whether a boolean flag is on; re-renders when it changes. */
   useFlagEnabled(key: string, defaultValue?: boolean): boolean;
   /** The served variant of a flag. */
@@ -46,7 +46,7 @@ export function createFlagHooks(react: ReactLike, client: FlagClient): FlagHooks
   const subscribeStatus = (onChange: () => void) => client.onStatus(() => onChange());
 
   return {
-    useFlag<T extends FlagValue>(key: string, defaultValue: T): T {
+    useFlag<T extends FlagValue>(key: string, defaultValue: T): Widen<T> {
       // primitive values compare by value; objects stay the same reference until the flag changes
       const read = () => client.getValue(key, defaultValue);
       return react.useSyncExternalStore(subscribe, read, read);

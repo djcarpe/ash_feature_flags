@@ -19,14 +19,14 @@
  * }
  */
 import type { useSyncExternalStore as UseSyncExternalStore } from "react";
-import type { FlagClient, FlagSnapshot, FlagStatus, FlagValue } from "./ash_feature_flags.js";
+import type { FlagClient, FlagSnapshot, FlagStatus, FlagValue, Widen } from "./ash_feature_flags.js";
 /** The part of the React module the hooks need. */
 export interface ReactLike {
     useSyncExternalStore: typeof UseSyncExternalStore;
 }
 export interface FlagHooks {
     /** The flag's value (see `FlagClient.getValue`); re-renders when it changes. */
-    useFlag<T extends FlagValue>(key: string, defaultValue: T): T;
+    useFlag<T extends FlagValue>(key: string, defaultValue: T): Widen<T>;
     /** Whether a boolean flag is on; re-renders when it changes. */
     useFlagEnabled(key: string, defaultValue?: boolean): boolean;
     /** The served variant of a flag. */

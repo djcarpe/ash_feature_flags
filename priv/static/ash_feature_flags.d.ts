@@ -30,6 +30,8 @@
 export type FlagValue = boolean | number | string | null | FlagValue[] | {
     [key: string]: FlagValue;
 };
+/** Widens literal defaults (`"classic"`, `true`, `3`) to their primitive type. */
+export type Widen<T> = T extends boolean ? boolean : T extends number ? number : T extends string ? string : T;
 /** The evaluation context sent to the server (OpenFeature style). */
 export interface EvaluationContext {
     targetingKey?: string;
@@ -139,7 +141,7 @@ export interface FlagClient {
      * evaluate or has a value of another JSON type than `defaultValue`
      * (`null` as default accepts any type).
      */
-    getValue<T extends FlagValue>(key: string, defaultValue: T): T;
+    getValue<T extends FlagValue>(key: string, defaultValue: T): Widen<T>;
     /** `getValue(key, defaultValue) === true`. */
     isEnabled(key: string, defaultValue?: boolean): boolean;
     /** The served variant, if known. */
