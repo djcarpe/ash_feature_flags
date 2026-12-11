@@ -280,7 +280,6 @@ defmodule AshFeatureFlags.Resource.Notifier do
       case {action.type, action.name} do
         {:create, _} -> :created
         {:destroy, _} -> :deleted
-        {:update, :archive} -> :archived
         {:update, _} -> :updated
         _ -> nil
       end
