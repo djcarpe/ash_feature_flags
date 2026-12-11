@@ -1,13 +1,26 @@
 if Code.ensure_loaded?(Req) do
   defmodule AshFeatureFlags.Store.Unleash do
     @schema [
-      api_key: [type: :string, required: true, doc: "A frontend API token (sent as the `Authorization` header)."],
-      app_name: [type: :string, default: "ash_feature_flags", doc: "`appName` sent in the Unleash context."],
-      environment: [type: {:or, [:string, {:in, [nil]}]}, default: nil, doc: "`environment` sent in the context (deprecated by Unleash, kept for older servers)."],
+      api_key: [
+        type: :string,
+        required: true,
+        doc: "A frontend API token (sent as the `Authorization` header)."
+      ],
+      app_name: [
+        type: :string,
+        default: "ash_feature_flags",
+        doc: "`appName` sent in the Unleash context."
+      ],
+      environment: [
+        type: {:or, [:string, {:in, [nil]}]},
+        default: nil,
+        doc: "`environment` sent in the context (deprecated by Unleash, kept for older servers)."
+      ],
       all: [
         type: :boolean,
         default: false,
-        doc: "Use `/api/frontend/all` (Unleash Edge), which also returns disabled toggles, so they evaluate as `:disabled` instead of `:flag_not_found`."
+        doc:
+          "Use `/api/frontend/all` (Unleash Edge), which also returns disabled toggles, so they evaluate as `:disabled` instead of `:flag_not_found`."
       ],
       tenant_property: [
         type: {:or, [:string, {:in, [nil]}]},
@@ -17,7 +30,8 @@ if Code.ensure_loaded?(Req) do
       value: [
         type: {:in, [:enabled, :variant, :payload]},
         default: :enabled,
-        doc: "What a flag's value is: `:enabled` (boolean), `:variant` (variant name) or `:payload` (decoded variant payload)."
+        doc:
+          "What a flag's value is: `:enabled` (boolean), `:variant` (variant name) or `:payload` (decoded variant payload)."
       ],
       values: [
         type: {:map, :string, {:in, [:enabled, :variant, :payload]}},
@@ -84,7 +98,12 @@ if Code.ensure_loaded?(Req) do
       case Spark.Options.validate(opts, schema) do
         {:ok, validated} ->
           config = Map.new(validated)
-          {:ok, Map.merge(config, %{headers: [{"authorization", config.api_key} | config.headers], provider: :unleash})}
+
+          {:ok,
+           Map.merge(config, %{
+             headers: [{"authorization", config.api_key} | config.headers],
+             provider: :unleash
+           })}
 
         error ->
           error
@@ -96,15 +115,31 @@ if Code.ensure_loaded?(Req) do
 
     @impl true
     def children(config, instance) do
-      HTTP.poller_children(config, instance, :unleash, HTTP.evaluations_fetch(__MODULE__, config, config))
+      HTTP.poller_children(
+        config,
+        instance,
+        :unleash,
+        HTTP.evaluations_fetch(__MODULE__, config, config)
+      )
     end
 
     @impl true
     def evaluate_all(config, %Context{} = ctx) do
       case fetch_evaluations(config, ctx, []) do
-        {:ok, evaluations, _} -> {:ok, evaluations}
-        {:not_modified, _} -> {:error, %HTTP.Error{reason: :http_error, status: 304, message: "unexpected 304", provider: :unleash}}
-        error -> error
+        {:ok, evaluations, _} ->
+          {:ok, evaluations}
+
+        {:not_modified, _} ->
+          {:error,
+           %HTTP.Error{
+             reason: :http_error,
+             status: 304,
+             message: "unexpected 304",
+             provider: :unleash
+           }}
+
+        error ->
+          error
       end
     end
 
@@ -119,12 +154,24 @@ if Code.ensure_loaded?(Req) do
     def fetch_evaluations(config, %Context{} = ctx, headers) do
       path = if config.all, do: "/api/frontend/all", else: "/api/frontend"
 
-      case HTTP.request(config, method: :post, url: path, json: %{"context" => unleash_context(config, ctx)}, headers: headers) do
+      case HTTP.request(config,
+             method: :post,
+             url: path,
+             json: %{"context" => unleash_context(config, ctx)},
+             headers: headers
+           ) do
         {:ok, %{"toggles" => toggles}, response} when is_list(toggles) ->
-          HTTP.safely(:unleash, fn -> {:ok, Map.new(toggles, &to_evaluation(config, &1)), response} end)
+          HTTP.safely(:unleash, fn ->
+            {:ok, Map.new(toggles, &to_evaluation(config, &1)), response}
+          end)
 
         {:ok, _other, _response} ->
-          {:error, %HTTP.Error{reason: :invalid_response, message: "response has no toggles list", provider: :unleash}}
+          {:error,
+           %HTTP.Error{
+             reason: :invalid_response,
+             message: "response has no toggles list",
+             provider: :unleash
+           }}
 
         other ->
           other

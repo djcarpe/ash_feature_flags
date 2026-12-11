@@ -30,9 +30,25 @@ defmodule AshFeatureFlags.Store.LaunchDarklyTest do
       "flagVersion" => 3,
       "reason" => %{"kind" => "FALLTHROUGH"}
     },
-    "kill-switch" => %{"value" => false, "variation" => 1, "version" => 812, "flagVersion" => 1, "reason" => %{"kind" => "OFF"}},
-    "limits" => %{"value" => %{"max" => 5}, "variation" => 0, "flagVersion" => 2, "reason" => %{"kind" => "TARGET_MATCH"}},
-    "broken" => %{"value" => nil, "variation" => nil, "version" => 812, "reason" => %{"kind" => "ERROR", "errorKind" => "MALFORMED_FLAG"}}
+    "kill-switch" => %{
+      "value" => false,
+      "variation" => 1,
+      "version" => 812,
+      "flagVersion" => 1,
+      "reason" => %{"kind" => "OFF"}
+    },
+    "limits" => %{
+      "value" => %{"max" => 5},
+      "variation" => 0,
+      "flagVersion" => 2,
+      "reason" => %{"kind" => "TARGET_MATCH"}
+    },
+    "broken" => %{
+      "value" => nil,
+      "variation" => nil,
+      "version" => 812,
+      "reason" => %{"kind" => "ERROR", "errorKind" => "MALFORMED_FLAG"}
+    }
   }
 
   setup do
@@ -42,13 +58,19 @@ defmodule AshFeatureFlags.Store.LaunchDarklyTest do
 
   defp store(opts \\ []) do
     {:ok, state} =
-      LaunchDarkly.init(Keyword.merge([client_side_id: "env-123", req_options: [plug: {Req.Test, @stub}]], opts))
+      LaunchDarkly.init(
+        Keyword.merge([client_side_id: "env-123", req_options: [plug: {Req.Test, @stub}]], opts)
+      )
 
     state
   end
 
   defp decode_context(path) do
-    path |> String.split("/") |> List.last() |> Base.url_decode64!(padding: false) |> Jason.decode!()
+    path
+    |> String.split("/")
+    |> List.last()
+    |> Base.url_decode64!(padding: false)
+    |> Jason.decode!()
   end
 
   test "init requires a client-side ID or a mobile key" do
@@ -61,13 +83,25 @@ defmodule AshFeatureFlags.Store.LaunchDarklyTest do
 
     assert {:ok, evals} = LaunchDarkly.evaluate_all(store(), Context.new(targeting_key: "user-1"))
 
-    assert %Evaluation{value: true, variant: "0", reason: :targeting_match, rule_id: "rule-abc", version: 7, error: nil} =
+    assert %Evaluation{
+             value: true,
+             variant: "0",
+             reason: :targeting_match,
+             rule_id: "rule-abc",
+             version: 7,
+             error: nil
+           } =
              evals["new-checkout"]
 
     assert %Evaluation{value: "dark", variant: "2", reason: :default, version: 3} = evals["theme"]
     assert %Evaluation{value: false, reason: :disabled} = evals["kill-switch"]
     assert %Evaluation{value: %{"max" => 5}, reason: :targeting_match} = evals["limits"]
-    assert %Evaluation{reason: :error, error: :provider_error, error_message: "LaunchDarkly error: MALFORMED_FLAG"} = evals["broken"]
+
+    assert %Evaluation{
+             reason: :error,
+             error: :provider_error,
+             error_message: "LaunchDarkly error: MALFORMED_FLAG"
+           } = evals["broken"]
 
     assert_received {:provider_request, @stub, info}
     assert info.method == "GET"
@@ -80,21 +114,37 @@ defmodule AshFeatureFlags.Store.LaunchDarklyTest do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, %{}) end)
     actor = %{id: 42, email: "ada@example.com", role: :admin}
 
-    ctx = Context.new(actor: actor, tenant: "acme", attributes: %{"country" => "NL", "signup" => ~D[2026-01-02]})
+    ctx =
+      Context.new(
+        actor: actor,
+        tenant: "acme",
+        attributes: %{"country" => "NL", "signup" => ~D[2026-01-02]}
+      )
+
     assert {:ok, %{}} = LaunchDarkly.evaluate_all(store(actor_attributes: [:email, :role]), ctx)
 
     assert_received {:provider_request, @stub, info}
 
     assert decode_context(info.path) == %{
              "kind" => "multi",
-             "user" => %{"key" => "42", "country" => "NL", "signup" => "2026-01-02", "email" => "ada@example.com", "role" => "admin"},
+             "user" => %{
+               "key" => "42",
+               "country" => "NL",
+               "signup" => "2026-01-02",
+               "email" => "ada@example.com",
+               "role" => "admin"
+             },
              "organization" => %{"key" => "acme"}
            }
   end
 
   test "sends an anonymous context without a targeting key, and the tenant as an attribute when tenant_kind is nil" do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, %{}) end)
-    LaunchDarkly.evaluate_all(store(tenant_kind: nil, context_kind: "device"), Context.new(tenant: "acme"))
+
+    LaunchDarkly.evaluate_all(
+      store(tenant_kind: nil, context_kind: "device"),
+      Context.new(tenant: "acme")
+    )
 
     assert_received {:provider_request, @stub, info}
 
@@ -110,9 +160,15 @@ defmodule AshFeatureFlags.Store.LaunchDarklyTest do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, @response) end)
 
     {:ok, state} =
-      LaunchDarkly.init(mobile_key: "mob-xyz", use_report: true, with_reasons: false, req_options: [plug: {Req.Test, @stub}])
+      LaunchDarkly.init(
+        mobile_key: "mob-xyz",
+        use_report: true,
+        with_reasons: false,
+        req_options: [plug: {Req.Test, @stub}]
+      )
 
-    assert {:ok, %{"theme" => %Evaluation{value: "dark"}}} = LaunchDarkly.evaluate_all(state, Context.new(targeting_key: "u"))
+    assert {:ok, %{"theme" => %Evaluation{value: "dark"}}} =
+             LaunchDarkly.evaluate_all(state, Context.new(targeting_key: "u"))
 
     assert_received {:provider_request, @stub, info}
     assert info.method == "REPORT"
@@ -125,20 +181,30 @@ defmodule AshFeatureFlags.Store.LaunchDarklyTest do
   test "REPORT with a client-side ID" do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, %{}) end)
     LaunchDarkly.evaluate_all(store(use_report: true), Context.new(targeting_key: "u"))
-    assert_received {:provider_request, @stub, %{method: "REPORT", path: "/sdk/evalx/env-123/contexts"}}
+
+    assert_received {:provider_request, @stub,
+                     %{method: "REPORT", path: "/sdk/evalx/env-123/contexts"}}
   end
 
   test "a FLAG_NOT_FOUND error kind is a flag_not_found evaluation" do
     Providers.stub(@stub, fn conn, _ ->
-      Providers.json(conn, 200, %{"gone" => %{"value" => nil, "reason" => %{"kind" => "ERROR", "errorKind" => "FLAG_NOT_FOUND"}}})
+      Providers.json(conn, 200, %{
+        "gone" => %{
+          "value" => nil,
+          "reason" => %{"kind" => "ERROR", "errorKind" => "FLAG_NOT_FOUND"}
+        }
+      })
     end)
 
-    assert {:ok, %{"gone" => %Evaluation{error: :flag_not_found}}} = LaunchDarkly.evaluate_all(store(), Context.new([]))
+    assert {:ok, %{"gone" => %Evaluation{error: :flag_not_found}}} =
+             LaunchDarkly.evaluate_all(store(), Context.new([]))
   end
 
   test "unexpected response shapes become errors" do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, ["not", "a", "map"]) end)
-    assert {:error, %HTTP.Error{reason: :invalid_response}} = LaunchDarkly.evaluate_all(store(), Context.new([]))
+
+    assert {:error, %HTTP.Error{reason: :invalid_response}} =
+             LaunchDarkly.evaluate_all(store(), Context.new([]))
   end
 
   test "list_flags returns read-only snapshots of the evaluated flags" do
@@ -153,12 +219,20 @@ defmodule AshFeatureFlags.Store.LaunchDarklyTest do
 
   test "through an instance: evaluate, enabled?, value and caching per context" do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, @response) end)
-    start_supervised!({Flags, store: {LaunchDarkly, client_side_id: "env-123", req_options: [plug: {Req.Test, @stub}]}, cache: AshFeatureFlags.Cache.ETS})
+
+    start_supervised!(
+      {Flags,
+       store: {LaunchDarkly, client_side_id: "env-123", req_options: [plug: {Req.Test, @stub}]},
+       cache: AshFeatureFlags.Cache.ETS}
+    )
 
     assert Flags.enabled?("new-checkout", targeting_key: "u1")
     assert Flags.value("theme", "light", targeting_key: "u1") == "dark"
     assert Flags.value("missing", "fallback", targeting_key: "u1") == "fallback"
-    assert %Evaluation{value: "dark", reason: :default} = Flags.evaluate("theme", targeting_key: "u1")
+
+    assert %Evaluation{value: "dark", reason: :default} =
+             Flags.evaluate("theme", targeting_key: "u1")
+
     assert Providers.count_requests(@stub) == 1
 
     Flags.evaluate("theme", targeting_key: "u2")

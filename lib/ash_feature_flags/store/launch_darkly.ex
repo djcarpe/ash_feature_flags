@@ -3,23 +3,31 @@ if Code.ensure_loaded?(Req) do
     @schema [
       client_side_id: [
         type: :string,
-        doc: "Client-side ID of the environment (uses the `/sdk/evalx/{id}/...` endpoints). Give this or `mobile_key`."
+        doc:
+          "Client-side ID of the environment (uses the `/sdk/evalx/{id}/...` endpoints). Give this or `mobile_key`."
       ],
       mobile_key: [
         type: :string,
-        doc: "Mobile key of the environment (uses `/msdk/evalx/...` with an `Authorization` header)."
+        doc:
+          "Mobile key of the environment (uses `/msdk/evalx/...` with an `Authorization` header)."
       ],
       use_report: [
         type: :boolean,
         default: false,
-        doc: "Send the context in a `REPORT` body instead of a base64url path segment (needed for large contexts)."
+        doc:
+          "Send the context in a `REPORT` body instead of a base64url path segment (needed for large contexts)."
       ],
-      with_reasons: [type: :boolean, default: true, doc: "Ask for evaluation reasons (`?withReasons=true`)."],
+      with_reasons: [
+        type: :boolean,
+        default: true,
+        doc: "Ask for evaluation reasons (`?withReasons=true`)."
+      ],
       context_kind: [type: :string, default: "user", doc: "Context kind of the targeting key."],
       tenant_kind: [
         type: {:or, [:string, {:in, [nil]}]},
         default: "organization",
-        doc: "When the context has a tenant, a multi-context is sent with the tenant under this kind. `nil` sends the tenant as a `tenant` attribute."
+        doc:
+          "When the context has a tenant, a multi-context is sent with the tenant under this kind. `nil` sends the tenant as a `tenant` attribute."
       ],
       anonymous_key: [
         type: :string,
@@ -103,7 +111,8 @@ if Code.ensure_loaded?(Req) do
       with {:ok, config} <- HTTP.validate(opts, @schema) do
         cond do
           config[:client_side_id] in [nil, ""] and config[:mobile_key] in [nil, ""] ->
-            {:error, ArgumentError.exception("LaunchDarkly needs a :client_side_id or a :mobile_key")}
+            {:error,
+             ArgumentError.exception("LaunchDarkly needs a :client_side_id or a :mobile_key")}
 
           true ->
             headers =
@@ -121,15 +130,31 @@ if Code.ensure_loaded?(Req) do
 
     @impl true
     def children(config, instance) do
-      HTTP.poller_children(config, instance, :launch_darkly, HTTP.evaluations_fetch(__MODULE__, config, config))
+      HTTP.poller_children(
+        config,
+        instance,
+        :launch_darkly,
+        HTTP.evaluations_fetch(__MODULE__, config, config)
+      )
     end
 
     @impl true
     def evaluate_all(config, %Context{} = ctx) do
       case fetch_evaluations(config, ctx, []) do
-        {:ok, evaluations, _response} -> {:ok, evaluations}
-        {:not_modified, _} -> {:error, %HTTP.Error{reason: :http_error, status: 304, message: "unexpected 304", provider: :launch_darkly}}
-        {:error, error} -> {:error, error}
+        {:ok, evaluations, _response} ->
+          {:ok, evaluations}
+
+        {:not_modified, _} ->
+          {:error,
+           %HTTP.Error{
+             reason: :http_error,
+             status: 304,
+             message: "unexpected 304",
+             provider: :launch_darkly
+           }}
+
+        {:error, error} ->
+          {:error, error}
       end
     end
 
@@ -154,15 +179,22 @@ if Code.ensure_loaded?(Req) do
         end
 
       case HTTP.request(config, request ++ [params: params, headers: headers]) do
-        {:ok, body, response} -> HTTP.safely(:launch_darkly, fn -> {:ok, parse(body), response} end)
-        other -> other
+        {:ok, body, response} ->
+          HTTP.safely(:launch_darkly, fn -> {:ok, parse(body), response} end)
+
+        other ->
+          other
       end
     end
 
-    defp get_path(%{client_side_id: id}) when is_binary(id), do: "/sdk/evalx/#{URI.encode(id)}/contexts/"
+    defp get_path(%{client_side_id: id}) when is_binary(id),
+      do: "/sdk/evalx/#{URI.encode(id)}/contexts/"
+
     defp get_path(_), do: "/msdk/evalx/contexts/"
 
-    defp report_path(%{client_side_id: id}) when is_binary(id), do: "/sdk/evalx/#{URI.encode(id)}/contexts"
+    defp report_path(%{client_side_id: id}) when is_binary(id),
+      do: "/sdk/evalx/#{URI.encode(id)}/contexts"
+
     defp report_path(_), do: "/msdk/evalx/context"
 
     @doc """
@@ -188,7 +220,11 @@ if Code.ensure_loaded?(Req) do
         end
 
       if ctx.tenant && config.tenant_kind do
-        %{"kind" => "multi", config.context_kind => primary, config.tenant_kind => %{"key" => to_string(ctx.tenant)}}
+        %{
+          "kind" => "multi",
+          config.context_kind => primary,
+          config.tenant_kind => %{"key" => to_string(ctx.tenant)}
+        }
       else
         Map.put(primary, "kind", config.context_kind)
       end
@@ -210,7 +246,10 @@ if Code.ensure_loaded?(Req) do
               _ -> :provider_error
             end
 
-          %{Evaluation.error(key, error, "LaunchDarkly error: #{reason["errorKind"]}") | metadata: metadata(flag)}
+          %{
+            Evaluation.error(key, error, "LaunchDarkly error: #{reason["errorKind"]}")
+            | metadata: metadata(flag)
+          }
 
         _ ->
           HTTP.evaluation(key, flag["value"],

@@ -4,12 +4,14 @@ if Code.ensure_loaded?(Req) do
       environment_key: [
         type: :string,
         required: true,
-        doc: "Environment key (client-side key, or server-side key `ser.*`), sent as `X-Environment-Key`."
+        doc:
+          "Environment key (client-side key, or server-side key `ser.*`), sent as `X-Environment-Key`."
       ],
       transient: [
         type: :boolean,
         default: false,
-        doc: "Send `transient: true` so Flagsmith evaluates the identity without storing it or its traits."
+        doc:
+          "Send `transient: true` so Flagsmith evaluates the identity without storing it or its traits."
       ],
       tenant_trait: [
         type: {:or, [:string, {:in, [nil]}]},
@@ -19,7 +21,8 @@ if Code.ensure_loaded?(Req) do
       value: [
         type: {:in, [:enabled, :value]},
         default: :enabled,
-        doc: "What a flag's value is: `:enabled` (boolean) or `:value` (the feature state value / remote config)."
+        doc:
+          "What a flag's value is: `:enabled` (boolean) or `:value` (the feature state value / remote config)."
       ],
       values: [
         type: {:map, :string, {:in, [:enabled, :value]}},
@@ -95,15 +98,31 @@ if Code.ensure_loaded?(Req) do
 
     @impl true
     def children(config, instance) do
-      HTTP.poller_children(config, instance, :flagsmith, HTTP.evaluations_fetch(__MODULE__, config, config))
+      HTTP.poller_children(
+        config,
+        instance,
+        :flagsmith,
+        HTTP.evaluations_fetch(__MODULE__, config, config)
+      )
     end
 
     @impl true
     def evaluate_all(config, %Context{} = ctx) do
       case fetch_evaluations(config, ctx, []) do
-        {:ok, evaluations, _} -> {:ok, evaluations}
-        {:not_modified, _} -> {:error, %HTTP.Error{reason: :http_error, status: 304, message: "unexpected 304", provider: :flagsmith}}
-        error -> error
+        {:ok, evaluations, _} ->
+          {:ok, evaluations}
+
+        {:not_modified, _} ->
+          {:error,
+           %HTTP.Error{
+             reason: :http_error,
+             status: 304,
+             message: "unexpected 304",
+             provider: :flagsmith
+           }}
+
+        error ->
+          error
       end
     end
 
@@ -118,10 +137,17 @@ if Code.ensure_loaded?(Req) do
     def fetch_evaluations(config, %Context{targeting_key: nil}, headers) do
       case HTTP.request(config, method: :get, url: "/flags/", headers: headers) do
         {:ok, flags, response} when is_list(flags) ->
-          HTTP.safely(:flagsmith, fn -> {:ok, to_evaluations(config, flags, :static), response} end)
+          HTTP.safely(:flagsmith, fn ->
+            {:ok, to_evaluations(config, flags, :static), response}
+          end)
 
         {:ok, _other, _response} ->
-          {:error, %HTTP.Error{reason: :invalid_response, message: "expected a list of flags", provider: :flagsmith}}
+          {:error,
+           %HTTP.Error{
+             reason: :invalid_response,
+             message: "expected a list of flags",
+             provider: :flagsmith
+           }}
 
         other ->
           other
@@ -129,12 +155,24 @@ if Code.ensure_loaded?(Req) do
     end
 
     def fetch_evaluations(config, %Context{} = ctx, headers) do
-      case HTTP.request(config, method: :post, url: "/identities/", json: identity_body(config, ctx), headers: headers) do
+      case HTTP.request(config,
+             method: :post,
+             url: "/identities/",
+             json: identity_body(config, ctx),
+             headers: headers
+           ) do
         {:ok, %{"flags" => flags}, response} when is_list(flags) ->
-          HTTP.safely(:flagsmith, fn -> {:ok, to_evaluations(config, flags, :targeting_match), response} end)
+          HTTP.safely(:flagsmith, fn ->
+            {:ok, to_evaluations(config, flags, :targeting_match), response}
+          end)
 
         {:ok, _other, _response} ->
-          {:error, %HTTP.Error{reason: :invalid_response, message: "identity response has no flags list", provider: :flagsmith}}
+          {:error,
+           %HTTP.Error{
+             reason: :invalid_response,
+             message: "identity response has no flags list",
+             provider: :flagsmith
+           }}
 
         other ->
           other

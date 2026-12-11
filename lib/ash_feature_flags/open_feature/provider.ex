@@ -52,14 +52,14 @@ if Code.ensure_loaded?(OpenFeature.Provider) do
 
     @doc """
     Builds a provider for `instance`. Options: `:name` (default
-    `"AshFeatureFlags"`; give distinct names when registering several instances,
-    since the SDK compares providers by module and name) and `:hooks`.
+    `"AshFeatureFlags(MyApp.Flags)"`; the SDK compares providers by module and
+    name, so names must differ between instances) and `:hooks`.
     """
     @spec new(module(), keyword()) :: t()
     def new(instance, opts \\ []) do
       %__MODULE__{
         instance: instance,
-        name: Keyword.get(opts, :name, "AshFeatureFlags"),
+        name: Keyword.get(opts, :name, "AshFeatureFlags(#{inspect(instance)})"),
         hooks: Keyword.get(opts, :hooks, [])
       }
     end
@@ -71,7 +71,9 @@ if Code.ensure_loaded?(OpenFeature.Provider) do
       else
         spec = %{
           id: listener_id(domain),
-          start: {__MODULE__.Listener, :start_link, [[instance: instance, domain: domain, name: provider.name]]},
+          start:
+            {__MODULE__.Listener, :start_link,
+             [[instance: instance, domain: domain, name: provider.name]]},
           restart: :transient
         }
 
@@ -101,16 +103,20 @@ if Code.ensure_loaded?(OpenFeature.Provider) do
     end
 
     @impl true
-    def resolve_boolean_value(provider, key, default, context), do: resolve(provider, key, default, context, &is_boolean/1)
+    def resolve_boolean_value(provider, key, default, context),
+      do: resolve(provider, key, default, context, &is_boolean/1)
 
     @impl true
-    def resolve_string_value(provider, key, default, context), do: resolve(provider, key, default, context, &is_binary/1)
+    def resolve_string_value(provider, key, default, context),
+      do: resolve(provider, key, default, context, &is_binary/1)
 
     @impl true
-    def resolve_number_value(provider, key, default, context), do: resolve(provider, key, default, context, &is_number/1)
+    def resolve_number_value(provider, key, default, context),
+      do: resolve(provider, key, default, context, &is_number/1)
 
     @impl true
-    def resolve_map_value(provider, key, default, context), do: resolve(provider, key, default, context, &is_map/1)
+    def resolve_map_value(provider, key, default, context),
+      do: resolve(provider, key, default, context, &is_map/1)
 
     defp resolve(%__MODULE__{instance: instance}, key, default, context, type?) do
       case Instance.evaluate(instance, key, to_context(context)) do
@@ -132,7 +138,8 @@ if Code.ensure_loaded?(OpenFeature.Provider) do
                value: default,
                reason: :error,
                error_code: :type_mismatch,
-               error_message: "flag #{key} has value #{inspect(value)}, which does not match the requested type",
+               error_message:
+                 "flag #{key} has value #{inspect(value)}, which does not match the requested type",
                variant: evaluation.variant
              }}
           end

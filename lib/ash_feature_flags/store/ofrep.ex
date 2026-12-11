@@ -6,10 +6,19 @@ if Code.ensure_loaded?(Req) do
       bulk: [
         type: :boolean,
         default: true,
-        doc: "Use bulk evaluation. With `false`, every flag in `flags` is evaluated with the single-flag endpoint (for servers that only implement it)."
+        doc:
+          "Use bulk evaluation. With `false`, every flag in `flags` is evaluated with the single-flag endpoint (for servers that only implement it)."
       ],
-      flags: [type: {:list, :string}, default: [], doc: "Flag keys to evaluate when `bulk: false`."],
-      max_concurrency: [type: :pos_integer, default: 8, doc: "Concurrent single-flag requests when `bulk: false`."],
+      flags: [
+        type: {:list, :string},
+        default: [],
+        doc: "Flag keys to evaluate when `bulk: false`."
+      ],
+      max_concurrency: [
+        type: :pos_integer,
+        default: 8,
+        doc: "Concurrent single-flag requests when `bulk: false`."
+      ],
       tenant_attribute: [
         type: {:or, [:string, {:in, [nil]}]},
         default: "tenant",
@@ -18,9 +27,14 @@ if Code.ensure_loaded?(Req) do
       etag_cache: [
         type: :boolean,
         default: true,
-        doc: "Remember the last bulk response and ETag per context and send `If-None-Match`, so unchanged flags cost a 304."
+        doc:
+          "Remember the last bulk response and ETag per context and send `If-None-Match`, so unchanged flags cost a 304."
       ],
-      etag_cache_size: [type: :pos_integer, default: 10_000, doc: "Contexts remembered by the ETag cache before it is reset."]
+      etag_cache_size: [
+        type: :pos_integer,
+        default: 10_000,
+        doc: "Contexts remembered by the ETag cache before it is reset."
+      ]
     ]
 
     @moduledoc """
@@ -90,14 +104,19 @@ if Code.ensure_loaded?(Req) do
         headers =
           config.headers
           |> then(&if(config[:api_key], do: [{"x-api-key", config.api_key} | &1], else: &1))
-          |> then(&if(config[:token], do: [{"authorization", "Bearer " <> config.token} | &1], else: &1))
+          |> then(
+            &if(config[:token], do: [{"authorization", "Bearer " <> config.token} | &1], else: &1)
+          )
 
         cond do
           not config.bulk and config.flags == [] ->
-            {:error, ArgumentError.exception("OFREP with bulk: false needs the :flags to evaluate")}
+            {:error,
+             ArgumentError.exception("OFREP with bulk: false needs the :flags to evaluate")}
 
           true ->
-            table = :"#{inspect(config.instance)}.Ofrep.#{:erlang.phash2({config.base_url, config.flags})}"
+            table =
+              :"#{inspect(config.instance)}.Ofrep.#{:erlang.phash2({config.base_url, config.flags})}"
+
             {:ok, Map.merge(config, %{headers: headers, provider: :ofrep, etag_table: table})}
         end
       end
@@ -113,14 +132,22 @@ if Code.ensure_loaded?(Req) do
           [
             %{
               id: {__MODULE__, config.etag_table},
-              start: {Agent, :start_link, [fn -> :ets.new(config.etag_table, [:named_table, :public, :set]) end]}
+              start:
+                {Agent, :start_link,
+                 [fn -> :ets.new(config.etag_table, [:named_table, :public, :set]) end]}
             }
           ]
         else
           []
         end
 
-      etag_owner ++ HTTP.poller_children(config, instance, :ofrep, HTTP.evaluations_fetch(__MODULE__, config, config))
+      etag_owner ++
+        HTTP.poller_children(
+          config,
+          instance,
+          :ofrep,
+          HTTP.evaluations_fetch(__MODULE__, config, config)
+        )
     end
 
     @impl true
@@ -137,7 +164,13 @@ if Code.ensure_loaded?(Req) do
           {:ok, elem(cached, 1)}
 
         {:not_modified, _} ->
-          {:error, %HTTP.Error{reason: :http_error, status: 304, message: "304 without a cached response", provider: :ofrep}}
+          {:error,
+           %HTTP.Error{
+             reason: :http_error,
+             status: 304,
+             message: "304 without a cached response",
+             provider: :ofrep
+           }}
 
         {:error, error} ->
           {:error, error}
@@ -165,25 +198,46 @@ if Code.ensure_loaded?(Req) do
     evaluations for unknown flags or OFREP error codes) or `{:error, error}`
     when the request itself failed.
     """
-    @spec evaluate(map(), String.t(), Context.t()) :: {:ok, Evaluation.t()} | {:error, HTTP.Error.t()}
+    @spec evaluate(map(), String.t(), Context.t()) ::
+            {:ok, Evaluation.t()} | {:error, HTTP.Error.t()}
     def evaluate(config, key, %Context{} = ctx) do
       key = to_string(key)
 
-      case HTTP.request(config, method: :post, url: @bulk_path <> "/" <> URI.encode(key, &URI.char_unreserved?/1), json: body(config, ctx)) do
+      case HTTP.request(config,
+             method: :post,
+             url: @bulk_path <> "/" <> URI.encode(key, &URI.char_unreserved?/1),
+             json: body(config, ctx)
+           ) do
         {:ok, %{} = flag, _response} ->
           HTTP.safely(:ofrep, fn -> {:ok, to_evaluation(Map.put_new(flag, "key", key))} end)
 
         {:ok, _other, _response} ->
-          {:error, %HTTP.Error{reason: :invalid_response, message: "expected a flag object", provider: :ofrep}}
+          {:error,
+           %HTTP.Error{
+             reason: :invalid_response,
+             message: "expected a flag object",
+             provider: :ofrep
+           }}
 
         {:error, %HTTP.Error{status: 404} = error} ->
-          {:ok, Evaluation.error(key, :flag_not_found, error_details(error.body) || "flag #{key} not found")}
+          {:ok,
+           Evaluation.error(
+             key,
+             :flag_not_found,
+             error_details(error.body) || "flag #{key} not found"
+           )}
 
         {:error, %HTTP.Error{status: 400, body: %{"errorCode" => _} = body}} ->
           {:ok, to_evaluation(Map.put_new(body, "key", key))}
 
         {:not_modified, _} ->
-          {:error, %HTTP.Error{reason: :http_error, status: 304, message: "unexpected 304", provider: :ofrep}}
+          {:error,
+           %HTTP.Error{
+             reason: :http_error,
+             status: 304,
+             message: "unexpected 304",
+             provider: :ofrep
+           }}
 
         {:error, error} ->
           {:error, error}
@@ -192,14 +246,24 @@ if Code.ensure_loaded?(Req) do
 
     @doc false
     def fetch_evaluations(%{bulk: true} = config, %Context{} = ctx, headers) do
-      case HTTP.request(config, method: :post, url: @bulk_path, json: body(config, ctx), headers: headers) do
+      case HTTP.request(config,
+             method: :post,
+             url: @bulk_path,
+             json: body(config, ctx),
+             headers: headers
+           ) do
         {:ok, %{"flags" => flags}, response} when is_list(flags) ->
           HTTP.safely(:ofrep, fn ->
             {:ok, Map.new(flags, fn flag -> {flag["key"], to_evaluation(flag)} end), response}
           end)
 
         {:ok, _other, _response} ->
-          {:error, %HTTP.Error{reason: :invalid_response, message: "response has no flags list", provider: :ofrep}}
+          {:error,
+           %HTTP.Error{
+             reason: :invalid_response,
+             message: "response has no flags list",
+             provider: :ofrep
+           }}
 
         {:error, %HTTP.Error{status: 400, body: %{"errorCode" => code} = body} = error} ->
           {:error, %{error | message: "#{code}: #{body["errorDetails"]}"}}
@@ -219,8 +283,17 @@ if Code.ensure_loaded?(Req) do
         )
         |> Enum.zip(config.flags)
         |> Enum.map(fn
-          {{:ok, result}, _key} -> result
-          {{:exit, reason}, key} -> {key, {:error, %HTTP.Error{reason: :timeout, message: "evaluation task exited: #{inspect(reason)}", provider: :ofrep}}}
+          {{:ok, result}, _key} ->
+            result
+
+          {{:exit, reason}, key} ->
+            {key,
+             {:error,
+              %HTTP.Error{
+                reason: :timeout,
+                message: "evaluation task exited: #{inspect(reason)}",
+                provider: :ofrep
+              }}}
         end)
 
       case Enum.find(results, &match?({_, {:ok, _}}, &1)) do
@@ -231,8 +304,11 @@ if Code.ensure_loaded?(Req) do
         _ ->
           evaluations =
             Map.new(results, fn
-              {key, {:ok, evaluation}} -> {key, evaluation}
-              {key, {:error, error}} -> {key, Evaluation.error(key, :provider_error, Exception.message(error))}
+              {key, {:ok, evaluation}} ->
+                {key, evaluation}
+
+              {key, {:error, error}} ->
+                {key, Evaluation.error(key, :provider_error, Exception.message(error))}
             end)
 
           {:ok, evaluations, nil}
@@ -256,7 +332,11 @@ if Code.ensure_loaded?(Req) do
           do: Map.put(context, config.tenant_attribute, to_string(ctx.tenant)),
           else: context
 
-      context = if ctx.targeting_key, do: Map.put(context, "targetingKey", ctx.targeting_key), else: context
+      context =
+        if ctx.targeting_key,
+          do: Map.put(context, "targetingKey", ctx.targeting_key),
+          else: context
+
       %{"context" => context}
     end
 
@@ -301,7 +381,9 @@ if Code.ensure_loaded?(Req) do
       "UNKNOWN" => :unknown
     }
 
-    defp reason(reason) when is_binary(reason), do: Map.get(@reasons, String.upcase(reason), :unknown)
+    defp reason(reason) when is_binary(reason),
+      do: Map.get(@reasons, String.upcase(reason), :unknown)
+
     defp reason(_), do: :unknown
 
     # -- ETag cache ------------------------------------------------------------

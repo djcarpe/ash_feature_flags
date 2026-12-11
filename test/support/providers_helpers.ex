@@ -8,7 +8,9 @@ defmodule AshFeatureFlags.Test.Providers do
   @doc "Sends `data` as a JSON response with `status` and extra headers."
   def json(conn, status, data, headers \\ []) do
     conn
-    |> then(fn conn -> Enum.reduce(headers, conn, fn {k, v}, c -> put_resp_header(c, k, v) end) end)
+    |> then(fn conn ->
+      Enum.reduce(headers, conn, fn {k, v}, c -> put_resp_header(c, k, v) end)
+    end)
     |> put_resp_content_type("application/json")
     |> send_resp(status, Jason.encode!(data))
   end

@@ -10,9 +10,24 @@ defmodule AshFeatureFlags.Store.FlagsmithTest do
   @stub __MODULE__.Stub
 
   @flags [
-    %{"id" => 1, "feature" => %{"id" => 10, "name" => "new_checkout", "type" => "STANDARD"}, "feature_state_value" => nil, "enabled" => true},
-    %{"id" => 2, "feature" => %{"id" => 11, "name" => "banner_text", "type" => "STANDARD"}, "feature_state_value" => "Hello", "enabled" => true},
-    %{"id" => 3, "feature" => %{"id" => 12, "name" => "checkout_variant", "type" => "MULTIVARIATE"}, "feature_state_value" => "b", "enabled" => false}
+    %{
+      "id" => 1,
+      "feature" => %{"id" => 10, "name" => "new_checkout", "type" => "STANDARD"},
+      "feature_state_value" => nil,
+      "enabled" => true
+    },
+    %{
+      "id" => 2,
+      "feature" => %{"id" => 11, "name" => "banner_text", "type" => "STANDARD"},
+      "feature_state_value" => "Hello",
+      "enabled" => true
+    },
+    %{
+      "id" => 3,
+      "feature" => %{"id" => 12, "name" => "checkout_variant", "type" => "MULTIVARIATE"},
+      "feature_state_value" => "b",
+      "enabled" => false
+    }
   ]
 
   setup do
@@ -21,7 +36,11 @@ defmodule AshFeatureFlags.Store.FlagsmithTest do
   end
 
   defp store(opts \\ []) do
-    {:ok, state} = Flagsmith.init(Keyword.merge([environment_key: "env-key", req_options: [plug: {Req.Test, @stub}]], opts))
+    {:ok, state} =
+      Flagsmith.init(
+        Keyword.merge([environment_key: "env-key", req_options: [plug: {Req.Test, @stub}]], opts)
+      )
+
     state
   end
 
@@ -33,8 +52,15 @@ defmodule AshFeatureFlags.Store.FlagsmithTest do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, @flags) end)
     assert {:ok, evals} = Flagsmith.evaluate_all(store(), Context.new([]))
 
-    assert %Evaluation{value: true, variant: "on", reason: :static, metadata: %{"feature_type" => "STANDARD"}} = evals["new_checkout"]
-    assert %Evaluation{value: false, reason: :disabled, metadata: %{"feature_state_value" => "b"}} = evals["checkout_variant"]
+    assert %Evaluation{
+             value: true,
+             variant: "on",
+             reason: :static,
+             metadata: %{"feature_type" => "STANDARD"}
+           } = evals["new_checkout"]
+
+    assert %Evaluation{value: false, reason: :disabled, metadata: %{"feature_state_value" => "b"}} =
+             evals["checkout_variant"]
 
     assert_received {:provider_request, @stub, info}
     assert info.method == "GET"
@@ -44,10 +70,20 @@ defmodule AshFeatureFlags.Store.FlagsmithTest do
 
   test "with a targeting key, posts the identity with traits" do
     Providers.stub(@stub, fn conn, _ ->
-      Providers.json(conn, 200, %{"identifier" => "user-1", "flags" => @flags, "traits" => [%{"trait_key" => "plan", "trait_value" => "pro"}]})
+      Providers.json(conn, 200, %{
+        "identifier" => "user-1",
+        "flags" => @flags,
+        "traits" => [%{"trait_key" => "plan", "trait_value" => "pro"}]
+      })
     end)
 
-    ctx = Context.new(targeting_key: "user-1", tenant: "acme", attributes: %{"plan" => "pro", "age" => 31, "meta" => %{"a" => 1}})
+    ctx =
+      Context.new(
+        targeting_key: "user-1",
+        tenant: "acme",
+        attributes: %{"plan" => "pro", "age" => 31, "meta" => %{"a" => 1}}
+      )
+
     state = store(values: %{"banner_text" => :value}, transient: true)
     assert {:ok, evals} = Flagsmith.evaluate_all(state, ctx)
 
@@ -79,9 +115,13 @@ defmodule AshFeatureFlags.Store.FlagsmithTest do
 
   test "malformed identity responses are errors" do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, %{"identifier" => "x"}) end)
-    assert {:error, %HTTP.Error{reason: :invalid_response}} = Flagsmith.evaluate_all(store(), Context.new(targeting_key: "x"))
+
+    assert {:error, %HTTP.Error{reason: :invalid_response}} =
+             Flagsmith.evaluate_all(store(), Context.new(targeting_key: "x"))
 
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, [%{"no_feature" => true}]) end)
-    assert {:error, %HTTP.Error{reason: :invalid_response}} = Flagsmith.evaluate_all(store(), Context.new([]))
+
+    assert {:error, %HTTP.Error{reason: :invalid_response}} =
+             Flagsmith.evaluate_all(store(), Context.new([]))
   end
 end

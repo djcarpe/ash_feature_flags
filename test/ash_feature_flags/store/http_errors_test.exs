@@ -20,8 +20,10 @@ defmodule AshFeatureFlags.Store.HTTPErrorsTest do
 
   @providers [
     {AshFeatureFlags.Store.LaunchDarkly, [client_side_id: "env"], %{}},
-    {AshFeatureFlags.Store.Unleash, [base_url: "https://u.example.com", api_key: "k"], %{"toggles" => []}},
-    {AshFeatureFlags.Store.Flagsmith, [environment_key: "k"], %{"identifier" => "u", "flags" => []}},
+    {AshFeatureFlags.Store.Unleash, [base_url: "https://u.example.com", api_key: "k"],
+     %{"toggles" => []}},
+    {AshFeatureFlags.Store.Flagsmith, [environment_key: "k"],
+     %{"identifier" => "u", "flags" => []}},
     {AshFeatureFlags.Store.PostHog, [api_key: "phc"], %{"flags" => %{}}},
     {AshFeatureFlags.Store.Ofrep, [base_url: "https://ofrep.example.com"], %{"flags" => []}}
   ]
@@ -61,7 +63,9 @@ defmodule AshFeatureFlags.Store.HTTPErrorsTest do
       Providers.stub(@stub, fn conn, _ -> respond(conn, respond) end)
       {:ok, state} = @store.init(@opts ++ @plug)
 
-      assert {:error, %HTTP.Error{reason: @reason} = error} = @store.evaluate_all(state, Context.new(targeting_key: "u"))
+      assert {:error, %HTTP.Error{reason: @reason} = error} =
+               @store.evaluate_all(state, Context.new(targeting_key: "u"))
+
       assert is_binary(Exception.message(error))
       assert {:error, %HTTP.Error{reason: @reason}} = @store.list_flags(state, Context.new([]))
     end
@@ -74,7 +78,10 @@ defmodule AshFeatureFlags.Store.HTTPErrorsTest do
 
     test "#{inspect(store)}: through an instance a failing provider gives error evaluations and defaults" do
       Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 503, %{}) end)
-      start_supervised!({Flags, store: {@store, @opts ++ @plug}, cache: AshFeatureFlags.Cache.ETS})
+
+      start_supervised!(
+        {Flags, store: {@store, @opts ++ @plug}, cache: AshFeatureFlags.Cache.ETS}
+      )
 
       log =
         capture_log(fn ->
@@ -98,6 +105,8 @@ defmodule AshFeatureFlags.Store.HTTPErrorsTest do
 
   test "HTTP.request never raises on a bad request option" do
     {:ok, config} = HTTP.validate([base_url: "https://x.example.com"] ++ @plug, [])
-    assert {:error, %HTTP.Error{reason: :exception}} = HTTP.request(config, method: :get, url: "/", json: {:not, :encodable})
+
+    assert {:error, %HTTP.Error{reason: :exception}} =
+             HTTP.request(config, method: :get, url: "/", json: {:not, :encodable})
   end
 end

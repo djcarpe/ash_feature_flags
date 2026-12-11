@@ -36,9 +36,17 @@ defmodule AshFeatureFlags.Store.UnleashTest do
       %{
         "name" => "limit",
         "enabled" => true,
-        "variant" => %{"name" => "big", "enabled" => true, "payload" => %{"type" => "number", "value" => "50"}}
+        "variant" => %{
+          "name" => "big",
+          "enabled" => true,
+          "payload" => %{"type" => "number", "value" => "50"}
+        }
       },
-      %{"name" => "old", "enabled" => false, "variant" => %{"name" => "disabled", "enabled" => false}}
+      %{
+        "name" => "old",
+        "enabled" => false,
+        "variant" => %{"name" => "disabled", "enabled" => false}
+      }
     ]
   }
 
@@ -50,7 +58,14 @@ defmodule AshFeatureFlags.Store.UnleashTest do
   defp store(opts \\ []) do
     {:ok, state} =
       Unleash.init(
-        Keyword.merge([base_url: "https://unleash.example.com", api_key: "*:development.abc", req_options: [plug: {Req.Test, @stub}]], opts)
+        Keyword.merge(
+          [
+            base_url: "https://unleash.example.com",
+            api_key: "*:development.abc",
+            req_options: [plug: {Req.Test, @stub}]
+          ],
+          opts
+        )
       )
 
     state
@@ -69,14 +84,34 @@ defmodule AshFeatureFlags.Store.UnleashTest do
         targeting_key: "user-1",
         tenant: "acme",
         actor: %{id: "user-1", email: "ada@example.com"},
-        attributes: %{"sessionId" => "s-9", "remoteAddress" => "10.0.0.1", "beta" => true, "tier" => 3, "tags" => ["a"]}
+        attributes: %{
+          "sessionId" => "s-9",
+          "remoteAddress" => "10.0.0.1",
+          "beta" => true,
+          "tier" => 3,
+          "tags" => ["a"]
+        }
       )
 
-    state = store(values: %{"theme" => :payload, "limit" => :payload}, app_name: "shop", environment: "prod", actor_attributes: [:email])
+    state =
+      store(
+        values: %{"theme" => :payload, "limit" => :payload},
+        app_name: "shop",
+        environment: "prod",
+        actor_attributes: [:email]
+      )
+
     assert {:ok, evals} = Unleash.evaluate_all(state, ctx)
 
-    assert %Evaluation{value: true, variant: nil, reason: :targeting_match, error: nil} = evals["new-checkout"]
-    assert %Evaluation{value: %{"color" => "#000"}, variant: "dark", metadata: %{"impression_data" => true}} = evals["theme"]
+    assert %Evaluation{value: true, variant: nil, reason: :targeting_match, error: nil} =
+             evals["new-checkout"]
+
+    assert %Evaluation{
+             value: %{"color" => "#000"},
+             variant: "dark",
+             metadata: %{"impression_data" => true}
+           } = evals["theme"]
+
     assert %Evaluation{value: 50, variant: "big"} = evals["limit"]
     assert %Evaluation{value: false, reason: :disabled} = evals["old"]
 
@@ -108,19 +143,31 @@ defmodule AshFeatureFlags.Store.UnleashTest do
     assert {:ok, evals} = Unleash.evaluate_all(store(value: :variant, all: true), Context.new([]))
     assert evals["theme"].value == "dark"
     assert evals["new-checkout"].value == nil
-    assert_received {:provider_request, @stub, %{path: "/api/frontend/all", body: %{"context" => %{"appName" => "ash_feature_flags"}}}}
+
+    assert_received {:provider_request, @stub,
+                     %{
+                       path: "/api/frontend/all",
+                       body: %{"context" => %{"appName" => "ash_feature_flags"}}
+                     }}
   end
 
   test "a response without toggles is an error" do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, %{"something" => 1}) end)
-    assert {:error, %HTTP.Error{reason: :invalid_response}} = Unleash.evaluate_all(store(), Context.new([]))
+
+    assert {:error, %HTTP.Error{reason: :invalid_response}} =
+             Unleash.evaluate_all(store(), Context.new([]))
   end
 
   test "through an instance, toggles missing from the response are not found" do
     Providers.stub(@stub, fn conn, _ -> Providers.json(conn, 200, @response) end)
 
     start_supervised!(
-      {Flags, store: {Unleash, base_url: "https://unleash.example.com", api_key: "k", req_options: [plug: {Req.Test, @stub}]}}
+      {Flags,
+       store:
+         {Unleash,
+          base_url: "https://unleash.example.com",
+          api_key: "k",
+          req_options: [plug: {Req.Test, @stub}]}}
     )
 
     assert Flags.enabled?("new-checkout", targeting_key: "u")

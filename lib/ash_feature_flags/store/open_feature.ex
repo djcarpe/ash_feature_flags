@@ -2,7 +2,11 @@ if Code.ensure_loaded?(OpenFeature.Client) do
   defmodule AshFeatureFlags.Store.OpenFeature do
     @schema [
       instance: [type: :atom, default: nil, doc: false],
-      domain: [type: :string, default: "default", doc: "The OpenFeature domain whose provider evaluates the flags."],
+      domain: [
+        type: :string,
+        default: "default",
+        doc: "The OpenFeature domain whose provider evaluates the flags."
+      ],
       flags: [
         type: :any,
         required: true,
@@ -16,13 +20,19 @@ if Code.ensure_loaded?(OpenFeature.Client) do
       include_actor: [
         type: :boolean,
         default: true,
-        doc: "Pass the actor in the OpenFeature context under `\"actor\"` (useful for Elixir providers; drop it for providers that serialize the context)."
+        doc:
+          "Pass the actor in the OpenFeature context under `\"actor\"` (useful for Elixir providers; drop it for providers that serialize the context)."
       ],
-      tenant_attribute: [type: :string, default: "tenant", doc: "Context attribute that carries the tenant."],
+      tenant_attribute: [
+        type: :string,
+        default: "tenant",
+        doc: "Context attribute that carries the tenant."
+      ],
       poll_interval: [
         type: {:or, [:pos_integer, {:in, [nil]}]},
         default: nil,
-        doc: "Also poll (evaluate with `poll_context`) every N ms, for providers that emit no events."
+        doc:
+          "Also poll (evaluate with `poll_context`) every N ms, for providers that emit no events."
       ],
       poll_context: [type: :any, default: [], doc: "Evaluation context for the poller."]
     ]
@@ -86,8 +96,12 @@ if Code.ensure_loaded?(OpenFeature.Client) do
       flags
       |> Enum.reduce_while({:ok, []}, fn entry, {:ok, acc} ->
         case normalize_flag(entry) do
-          {:ok, flag} -> {:cont, {:ok, [flag | acc]}}
-          :error -> {:halt, {:error, ArgumentError.exception("invalid OpenFeature flag spec: #{inspect(entry)}")}}
+          {:ok, flag} ->
+            {:cont, {:ok, [flag | acc]}}
+
+          :error ->
+            {:halt,
+             {:error, ArgumentError.exception("invalid OpenFeature flag spec: #{inspect(entry)}")}}
         end
       end)
       |> case do
@@ -97,15 +111,19 @@ if Code.ensure_loaded?(OpenFeature.Client) do
       end
     end
 
-    defp normalize_flags(other), do: {:error, ArgumentError.exception("invalid :flags #{inspect(other)}")}
+    defp normalize_flags(other),
+      do: {:error, ArgumentError.exception("invalid :flags #{inspect(other)}")}
 
-    defp normalize_flag({key, type}) when type in @types, do: {:ok, {to_string(key), type, default(type)}}
+    defp normalize_flag({key, type}) when type in @types,
+      do: {:ok, {to_string(key), type, default(type)}}
 
     defp normalize_flag({key, {type, default}}) when type in @types do
       if valid_default?(type, default), do: {:ok, {to_string(key), type, default}}, else: :error
     end
 
-    defp normalize_flag(key) when is_binary(key) or is_atom(key), do: {:ok, {to_string(key), :boolean, false}}
+    defp normalize_flag(key) when is_binary(key) or is_atom(key),
+      do: {:ok, {to_string(key), :boolean, false}}
+
     defp normalize_flag(_), do: :error
 
     defp default(:boolean), do: false
@@ -140,12 +158,22 @@ if Code.ensure_loaded?(OpenFeature.Client) do
 
             fetch = fn meta ->
               case evaluate_all(config, ctx) do
-                {:ok, evaluations} -> {:ok, AshFeatureFlags.Store.Poller.fingerprints(evaluations), meta}
-                {:error, error} -> {:error, error, meta}
+                {:ok, evaluations} ->
+                  {:ok, AshFeatureFlags.Store.Poller.fingerprints(evaluations), meta}
+
+                {:error, error} ->
+                  {:error, error, meta}
               end
             end
 
-            [{AshFeatureFlags.Store.Poller, instance: instance, interval: interval, source: :open_feature, tenant: ctx.tenant, fetch: fetch}]
+            [
+              {AshFeatureFlags.Store.Poller,
+               instance: instance,
+               interval: interval,
+               source: :open_feature,
+               tenant: ctx.tenant,
+               fetch: fetch}
+            ]
         end
 
       watcher ++ poller
@@ -156,7 +184,10 @@ if Code.ensure_loaded?(OpenFeature.Client) do
       client = OpenFeature.get_client(config.domain)
       of_context = of_context(config, ctx)
 
-      {:ok, Map.new(config.flags, fn {key, type, default} -> {key, resolve(client, key, type, default, of_context)} end)}
+      {:ok,
+       Map.new(config.flags, fn {key, type, default} ->
+         {key, resolve(client, key, type, default, of_context)}
+       end)}
     rescue
       exception -> {:error, exception}
     end
@@ -224,8 +255,18 @@ if Code.ensure_loaded?(OpenFeature.Client) do
       }
     end
 
-    defp reason(reason) when reason in [:static, :default, :targeting_match, :split, :cached, :disabled, :error, :unknown],
-      do: reason
+    defp reason(reason)
+         when reason in [
+                :static,
+                :default,
+                :targeting_match,
+                :split,
+                :cached,
+                :disabled,
+                :error,
+                :unknown
+              ],
+         do: reason
 
     defp reason(:stale), do: :cached
     defp reason(_), do: :unknown
@@ -255,12 +296,17 @@ if Code.ensure_loaded?(OpenFeature.Client) do
 
       @impl true
       def handle_info({:configuration_changed, details}, state) do
-        changed = Map.get(details, :flags_changed) || Map.get(details, "flags_changed") || Map.get(details, :flagsChanged) || Map.get(details, "flagsChanged")
+        changed =
+          Map.get(details, :flags_changed) || Map.get(details, "flags_changed") ||
+            Map.get(details, :flagsChanged) || Map.get(details, "flagsChanged")
 
         case changed do
           [_ | _] = keys ->
             for key <- Enum.uniq(keys) do
-              Instance.publish(state.instance, Event.new(state.instance, :updated, key: to_string(key)))
+              Instance.publish(
+                state.instance,
+                Event.new(state.instance, :updated, key: to_string(key))
+              )
             end
 
           _ ->
@@ -274,7 +320,11 @@ if Code.ensure_loaded?(OpenFeature.Client) do
 
       @impl true
       def terminate(_reason, state) do
-        OpenFeature.EventEmitter.remove_handler(state.domain, :configuration_changed, state.handler)
+        OpenFeature.EventEmitter.remove_handler(
+          state.domain,
+          :configuration_changed,
+          state.handler
+        )
       catch
         :exit, _ -> :ok
       end

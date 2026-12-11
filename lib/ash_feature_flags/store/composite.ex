@@ -28,7 +28,9 @@ defmodule AshFeatureFlags.Store.Composite do
     * `fetch_flag/3` returns the first definition found; `list_flags/2` is the
       union, first store wins per key.
     * A failing sub-store is skipped (and logged); the call only fails when
-      every sub-store fails.
+      every sub-store fails. `fetch_flag/3` returns the failure when no store
+      has the flag and one of them failed, so a transient failure is never
+      cached as "not found".
     * Writes (`put_flag/3`, `delete_flag/3`) go to the first store with the
       `:write` capability.
     * `children/2` starts the children of every sub-store (their ids are
@@ -118,7 +120,10 @@ defmodule AshFeatureFlags.Store.Composite do
 
   @impl true
   def list_flags(%{stores: stores}, ctx) do
-    results = Enum.map(stores, fn {mod, state, _} -> safe(mod, :list, fn -> mod.list_flags(state, ctx) end) end)
+    results =
+      Enum.map(stores, fn {mod, state, _} ->
+        safe(mod, :list, fn -> mod.list_flags(state, ctx) end)
+      end)
 
     case Enum.filter(results, &match?({:ok, _}, &1)) do
       [] ->
@@ -128,7 +133,9 @@ defmodule AshFeatureFlags.Store.Composite do
         flags =
           oks
           |> Enum.reverse()
-          |> Enum.reduce(%{}, fn {:ok, flags}, acc -> Map.merge(acc, Map.new(flags, &{&1.key, &1})) end)
+          |> Enum.reduce(%{}, fn {:ok, flags}, acc ->
+            Map.merge(acc, Map.new(flags, &{&1.key, &1}))
+          end)
           |> Map.values()
           |> Enum.sort_by(& &1.key)
 
@@ -138,7 +145,10 @@ defmodule AshFeatureFlags.Store.Composite do
 
   @impl true
   def evaluate_all(%{stores: stores}, %Context{} = ctx) do
-    results = Enum.map(stores, fn {mod, state, caps} -> safe(mod, :evaluate_all, fn -> evaluations(mod, state, caps, ctx) end) end)
+    results =
+      Enum.map(stores, fn {mod, state, caps} ->
+        safe(mod, :evaluate_all, fn -> evaluations(mod, state, caps, ctx) end)
+      end)
 
     case Enum.filter(results, &match?({:ok, _}, &1)) do
       [] ->
@@ -209,7 +219,10 @@ defmodule AshFeatureFlags.Store.Composite do
         not_found
 
       {:error, error} = result ->
-        Logger.warning("[ash_feature_flags] composite store #{inspect(mod)} #{op} failed: #{format(error)}")
+        Logger.warning(
+          "[ash_feature_flags] composite store #{inspect(mod)} #{op} failed: #{format(error)}"
+        )
+
         result
 
       other ->
@@ -217,7 +230,10 @@ defmodule AshFeatureFlags.Store.Composite do
     end
   rescue
     exception ->
-      Logger.warning("[ash_feature_flags] composite store #{inspect(mod)} #{op} raised: #{Exception.message(exception)}")
+      Logger.warning(
+        "[ash_feature_flags] composite store #{inspect(mod)} #{op} raised: #{Exception.message(exception)}"
+      )
+
       {:error, exception}
   end
 

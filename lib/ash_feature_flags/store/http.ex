@@ -4,23 +4,33 @@ if Code.ensure_loaded?(Req) do
       instance: [type: :atom, default: nil, doc: false],
       base_url: [type: :string, doc: "Base URL of the provider API."],
       timeout: [type: :pos_integer, default: 5_000, doc: "Receive timeout in milliseconds."],
-      connect_timeout: [type: :pos_integer, default: 5_000, doc: "Connect timeout in milliseconds."],
+      connect_timeout: [
+        type: :pos_integer,
+        default: 5_000,
+        doc: "Connect timeout in milliseconds."
+      ],
       headers: [type: :any, default: [], doc: "Extra request headers, a list of `{name, value}`."],
       req_options: [
         type: :keyword_list,
         default: [],
-        doc: "Merged into the `Req` request last (e.g. `plug: {Req.Test, MyStub}` or `retry: :transient`)."
+        doc:
+          "Merged into the `Req` request last (e.g. `plug: {Req.Test, MyStub}` or `retry: :transient`)."
       ],
       poll_interval: [
         type: {:or, [:pos_integer, {:in, [nil]}]},
         default: nil,
         doc: "When set, poll the provider every N milliseconds and publish change events."
       ],
-      poll_context: [type: :any, default: [], doc: "Evaluation context the poller evaluates with."],
+      poll_context: [
+        type: :any,
+        default: [],
+        doc: "Evaluation context the poller evaluates with."
+      ],
       actor_attributes: [
         type: {:list, :atom},
         default: [],
-        doc: "Fields of the context's actor copied into the provider attributes (e.g. `[:email, :role]`)."
+        doc:
+          "Fields of the context's actor copied into the provider attributes (e.g. `[:email, :role]`)."
       ]
     ]
 
@@ -78,7 +88,6 @@ if Code.ensure_loaded?(Req) do
       end
     end
 
-
     @typedoc "Validated store options, as a map."
     @type config :: %{optional(atom()) => term()}
 
@@ -102,7 +111,9 @@ if Code.ensure_loaded?(Req) do
     `{:not_modified, response}` for 304, and `{:error, %Error{}}` otherwise.
     """
     @spec request(config(), keyword()) ::
-            {:ok, term(), Req.Response.t()} | {:not_modified, Req.Response.t()} | {:error, Error.t()}
+            {:ok, term(), Req.Response.t()}
+            | {:not_modified, Req.Response.t()}
+            | {:error, Error.t()}
     def request(config, opts) do
       provider = Map.get(config, :provider)
 
@@ -123,33 +134,56 @@ if Code.ensure_loaded?(Req) do
 
         {:ok, %Req.Response{status: status, body: body} = response} when status in 200..299 ->
           case decode(body) do
-            {:ok, json} -> {:ok, json, response}
-            {:error, message} -> {:error, %Error{reason: :invalid_json, status: status, message: message, provider: provider}}
+            {:ok, json} ->
+              {:ok, json, response}
+
+            {:error, message} ->
+              {:error,
+               %Error{reason: :invalid_json, status: status, message: message, provider: provider}}
           end
 
         {:ok, %Req.Response{status: status, body: body}} ->
-          decoded = case decode(body) do
-            {:ok, json} -> json
-            _ -> body
-          end
+          decoded =
+            case decode(body) do
+              {:ok, json} -> json
+              _ -> body
+            end
 
-          {:error, %Error{reason: status_reason(status), status: status, body: decoded, message: status_message(status), provider: provider}}
+          {:error,
+           %Error{
+             reason: status_reason(status),
+             status: status,
+             body: decoded,
+             message: status_message(status),
+             provider: provider
+           }}
 
         {:error, %Req.TransportError{reason: :timeout}} ->
           {:error, %Error{reason: :timeout, message: "request timed out", provider: provider}}
 
         {:error, %{__exception__: true} = exception} ->
-          {:error, %Error{reason: :transport, message: Exception.message(exception), provider: provider}}
+          {:error,
+           %Error{reason: :transport, message: Exception.message(exception), provider: provider}}
 
         {:error, other} ->
           {:error, %Error{reason: :transport, message: inspect(other), provider: provider}}
       end
     rescue
       exception ->
-        {:error, %Error{reason: :exception, message: Exception.message(exception), provider: Map.get(config, :provider)}}
+        {:error,
+         %Error{
+           reason: :exception,
+           message: Exception.message(exception),
+           provider: Map.get(config, :provider)
+         }}
     catch
       :exit, reason ->
-        {:error, %Error{reason: :exception, message: "exit: #{inspect(reason)}", provider: Map.get(config, :provider)}}
+        {:error,
+         %Error{
+           reason: :exception,
+           message: "exit: #{inspect(reason)}",
+           provider: Map.get(config, :provider)
+         }}
     end
 
     defp decode(""), do: {:ok, nil}
@@ -185,7 +219,12 @@ if Code.ensure_loaded?(Req) do
       fun.()
     rescue
       exception ->
-        {:error, %Error{reason: :invalid_response, message: "unexpected response: " <> Exception.message(exception), provider: provider}}
+        {:error,
+         %Error{
+           reason: :invalid_response,
+           message: "unexpected response: " <> Exception.message(exception),
+           provider: provider
+         }}
     end
 
     @doc "Returns the response's `ETag` header, or nil."
@@ -236,8 +275,13 @@ if Code.ensure_loaded?(Req) do
     def jsonable(%Date{} = d), do: Date.to_iso8601(d)
     def jsonable(%Decimal{} = d), do: Decimal.to_string(d)
     def jsonable(%{__struct__: _} = s), do: inspect(s)
-    def jsonable(atom) when is_atom(atom) and atom not in [nil, true, false], do: Atom.to_string(atom)
-    def jsonable(map) when is_map(map), do: Map.new(map, fn {k, v} -> {to_string(k), jsonable(v)} end)
+
+    def jsonable(atom) when is_atom(atom) and atom not in [nil, true, false],
+      do: Atom.to_string(atom)
+
+    def jsonable(map) when is_map(map),
+      do: Map.new(map, fn {k, v} -> {to_string(k), jsonable(v)} end)
+
     def jsonable(list) when is_list(list), do: Enum.map(list, &jsonable/1)
     def jsonable(tuple) when is_tuple(tuple), do: tuple |> Tuple.to_list() |> jsonable()
     def jsonable(other), do: other
@@ -273,7 +317,9 @@ if Code.ensure_loaded?(Req) do
 
       case e.value do
         bool when is_boolean(bool) ->
-          Flag.new(base ++ [kind: :boolean, enabled: bool, variants: %{"on" => true, "off" => false}])
+          Flag.new(
+            base ++ [kind: :boolean, enabled: bool, variants: %{"on" => true, "off" => false}]
+          )
 
         value ->
           variant = e.variant || "value"
@@ -303,7 +349,9 @@ if Code.ensure_loaded?(Req) do
 
     `fetch` is the poller's fetch function (see `AshFeatureFlags.Store.Poller`).
     """
-    @spec poller_children(config(), module(), atom(), AshFeatureFlags.Store.Poller.fetch()) :: [Supervisor.child_spec()]
+    @spec poller_children(config(), module(), atom(), AshFeatureFlags.Store.Poller.fetch()) :: [
+            Supervisor.child_spec()
+          ]
     def poller_children(config, instance, source, fetch) do
       case config.poll_interval do
         nil ->
@@ -333,7 +381,8 @@ if Code.ensure_loaded?(Req) do
       fn meta ->
         case store.fetch_evaluations(state, ctx, if_none_match(meta[:etag])) do
           {:ok, evaluations, response} ->
-            {:ok, AshFeatureFlags.Store.Poller.fingerprints(evaluations), Map.put(meta, :etag, etag(response))}
+            {:ok, AshFeatureFlags.Store.Poller.fingerprints(evaluations),
+             Map.put(meta, :etag, etag(response))}
 
           {:not_modified, _response} ->
             {:not_modified, meta}

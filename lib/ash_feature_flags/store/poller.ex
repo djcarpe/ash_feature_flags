@@ -59,7 +59,10 @@ defmodule AshFeatureFlags.Store.Poller do
   `{:not_modified, meta}` or `{:error, reason, meta}`.
   """
   @type fetch ::
-          (meta() -> {:ok, %{String.t() => term()}, meta()} | {:not_modified, meta()} | {:error, term(), meta()})
+          (meta() ->
+             {:ok, %{String.t() => term()}, meta()}
+             | {:not_modified, meta()}
+             | {:error, term(), meta()})
 
   @schema [
     instance: [type: :atom, required: true, doc: "The instance to publish to."],
@@ -67,7 +70,11 @@ defmodule AshFeatureFlags.Store.Poller do
     fetch: [type: {:fun, 1}, required: true, doc: "The snapshot function, see `t:fetch/0`."],
     source: [type: :atom, default: :poller, doc: "Label used in logs and telemetry."],
     tenant: [type: :any, default: nil, doc: "Tenant put on published events."],
-    initial_delay: [type: :non_neg_integer, default: 0, doc: "Delay before the first (baseline) poll."]
+    initial_delay: [
+      type: :non_neg_integer,
+      default: 0,
+      doc: "Delay before the first (baseline) poll."
+    ]
   ]
 
   @doc false
@@ -96,7 +103,9 @@ defmodule AshFeatureFlags.Store.Poller do
   """
   @spec poll_now(module(), timeout()) :: non_neg_integer()
   def poll_now(instance, timeout \\ 15_000) do
-    pids = for {pid, _} <- Registry.lookup(AshFeatureFlags.Registry, {instance, __MODULE__}), do: pid
+    pids =
+      for {pid, _} <- Registry.lookup(AshFeatureFlags.Registry, {instance, __MODULE__}), do: pid
+
     Enum.each(pids, &GenServer.call(&1, :poll, timeout))
     length(pids)
   end
@@ -123,7 +132,9 @@ defmodule AshFeatureFlags.Store.Poller do
   Computes the events that turn snapshot `old` into `new`, as
   `[{type, key}]` sorted by key.
   """
-  @spec diff(%{String.t() => term()}, %{String.t() => term()}) :: [{:created | :updated | :deleted, String.t()}]
+  @spec diff(%{String.t() => term()}, %{String.t() => term()}) :: [
+          {:created | :updated | :deleted, String.t()}
+        ]
   def diff(old, new) do
     created_or_updated =
       for {key, fp} <- new, Map.get(old, key) != fp do
@@ -138,15 +149,18 @@ defmodule AshFeatureFlags.Store.Poller do
 
   @impl true
   def init(opts) do
-    {:ok, _} = Registry.register(AshFeatureFlags.Registry, {opts.instance, __MODULE__}, opts.source)
-    timer = Process.send_after(self(), :tick, opts.initial_delay)
-    {:ok, Map.merge(opts, %{snapshot: nil, meta: %{}, failing?: false, timer: timer})}
+    {:ok, _} =
+      Registry.register(AshFeatureFlags.Registry, {opts.instance, __MODULE__}, opts.source)
+
+    state = Map.merge(opts, %{snapshot: nil, meta: %{}, failing?: false, timer: nil, tick: nil})
+    {:ok, schedule(state, opts.initial_delay)}
   end
 
+  # Each scheduled tick carries a fresh reference; a tick that was already in
+  # the mailbox when a manual poll rescheduled is stale and ignored.
   @impl true
-  def handle_info(:tick, state) do
-    state = poll(state)
-    {:noreply, schedule(state)}
+  def handle_info({:tick, ref}, %{tick: ref} = state) do
+    {:noreply, state |> poll() |> schedule()}
   end
 
   def handle_info(_other, state), do: {:noreply, state}
@@ -156,9 +170,10 @@ defmodule AshFeatureFlags.Store.Poller do
     {:reply, :ok, state |> poll() |> schedule()}
   end
 
-  defp schedule(state) do
+  defp schedule(state, delay \\ nil) do
     if state.timer, do: Process.cancel_timer(state.timer)
-    %{state | timer: Process.send_after(self(), :tick, state.interval)}
+    ref = make_ref()
+    %{state | tick: ref, timer: Process.send_after(self(), {:tick, ref}, delay || state.interval)}
   end
 
   defp poll(state) do
@@ -168,8 +183,15 @@ defmodule AshFeatureFlags.Store.Poller do
           {:ok, snapshot, meta} when is_map(snapshot) ->
             changes = if state.snapshot, do: diff(state.snapshot, snapshot), else: []
             publish(state, changes)
-            if state.failing?, do: Logger.info("[ash_feature_flags] #{inspect(state.instance)} #{state.source} poll recovered")
-            {:ok, %{state | snapshot: snapshot, meta: meta || %{}, failing?: false}, length(changes)}
+
+            if state.failing?,
+              do:
+                Logger.info(
+                  "[ash_feature_flags] #{inspect(state.instance)} #{state.source} poll recovered"
+                )
+
+            {:ok, %{state | snapshot: snapshot, meta: meta || %{}, failing?: false},
+             length(changes)}
 
           {:not_modified, meta} ->
             {:not_modified, %{state | meta: meta || %{}, failing?: false}, 0}
@@ -202,7 +224,10 @@ defmodule AshFeatureFlags.Store.Poller do
         other -> inspect(other)
       end
 
-    Logger.warning("[ash_feature_flags] #{inspect(state.instance)} #{state.source} poll failed: #{message}")
+    Logger.warning(
+      "[ash_feature_flags] #{inspect(state.instance)} #{state.source} poll failed: #{message}"
+    )
+
     %{state | failing?: true}
   end
 
@@ -210,7 +235,10 @@ defmodule AshFeatureFlags.Store.Poller do
 
   defp publish(state, changes) do
     for {type, key} <- changes do
-      Instance.publish(state.instance, Event.new(state.instance, type, key: key, tenant: state.tenant))
+      Instance.publish(
+        state.instance,
+        Event.new(state.instance, type, key: key, tenant: state.tenant)
+      )
     end
 
     :ok

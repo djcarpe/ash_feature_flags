@@ -1,11 +1,16 @@
 if Code.ensure_loaded?(Req) do
   defmodule AshFeatureFlags.Store.PostHog do
     @schema [
-      api_key: [type: :string, required: true, doc: "The project API key (project token, `phc_...`)."],
+      api_key: [
+        type: :string,
+        required: true,
+        doc: "The project API key (project token, `phc_...`)."
+      ],
       tenant_group: [
         type: {:or, [:string, {:in, [nil]}]},
         default: nil,
-        doc: "Group type the tenant belongs to (e.g. `\"company\"`), sent as `groups: %{group => tenant}` for group-based flags."
+        doc:
+          "Group type the tenant belongs to (e.g. `\"company\"`), sent as `groups: %{group => tenant}` for group-based flags."
       ],
       anonymous_distinct_id: [
         type: :string,
@@ -15,7 +20,8 @@ if Code.ensure_loaded?(Req) do
       evaluation_contexts: [
         type: {:list, :string},
         default: [],
-        doc: "Only evaluate flags tagged with these evaluation contexts (PostHog's `evaluation_contexts`)."
+        doc:
+          "Only evaluate flags tagged with these evaluation contexts (PostHog's `evaluation_contexts`)."
       ]
     ]
 
@@ -87,15 +93,31 @@ if Code.ensure_loaded?(Req) do
 
     @impl true
     def children(config, instance) do
-      HTTP.poller_children(config, instance, :posthog, HTTP.evaluations_fetch(__MODULE__, config, config))
+      HTTP.poller_children(
+        config,
+        instance,
+        :posthog,
+        HTTP.evaluations_fetch(__MODULE__, config, config)
+      )
     end
 
     @impl true
     def evaluate_all(config, %Context{} = ctx) do
       case fetch_evaluations(config, ctx, []) do
-        {:ok, evaluations, _} -> {:ok, evaluations}
-        {:not_modified, _} -> {:error, %HTTP.Error{reason: :http_error, status: 304, message: "unexpected 304", provider: :posthog}}
-        error -> error
+        {:ok, evaluations, _} ->
+          {:ok, evaluations}
+
+        {:not_modified, _} ->
+          {:error,
+           %HTTP.Error{
+             reason: :http_error,
+             status: 304,
+             message: "unexpected 304",
+             provider: :posthog
+           }}
+
+        error ->
+          error
       end
     end
 
@@ -108,7 +130,13 @@ if Code.ensure_loaded?(Req) do
 
     @doc false
     def fetch_evaluations(config, %Context{} = ctx, headers) do
-      case HTTP.request(config, method: :post, url: "/flags", params: [v: 2], json: body(config, ctx), headers: headers) do
+      case HTTP.request(config,
+             method: :post,
+             url: "/flags",
+             params: [v: 2],
+             json: body(config, ctx),
+             headers: headers
+           ) do
         {:ok, %{"quotaLimited" => [_ | _] = limited}, _response} ->
           {:error,
            %HTTP.Error{
@@ -119,10 +147,18 @@ if Code.ensure_loaded?(Req) do
 
         {:ok, %{"flags" => flags} = body, response} when is_map(flags) ->
           errors? = body["errorsWhileComputingFlags"] == true
-          HTTP.safely(:posthog, fn -> {:ok, Map.new(flags, &to_evaluation(&1, errors?)), response} end)
+
+          HTTP.safely(:posthog, fn ->
+            {:ok, Map.new(flags, &to_evaluation(&1, errors?)), response}
+          end)
 
         {:ok, _other, _response} ->
-          {:error, %HTTP.Error{reason: :invalid_response, message: "response has no flags map", provider: :posthog}}
+          {:error,
+           %HTTP.Error{
+             reason: :invalid_response,
+             message: "response has no flags map",
+             provider: :posthog
+           }}
 
         other ->
           other
@@ -164,11 +200,20 @@ if Code.ensure_loaded?(Req) do
 
       {reason_atom, rule_id} =
         case reason["code"] do
-          "condition_match" -> {:targeting_match, reason["condition_index"] && to_string(reason["condition_index"])}
-          code when code in ["no_condition_match", "no_group_type"] -> {:default, nil}
-          code when code in ["out_of_rollout_bound", "holdout_condition_value"] -> {:split, nil}
-          "flag_disabled" -> {:disabled, nil}
-          _ -> {:unknown, nil}
+          "condition_match" ->
+            {:targeting_match, reason["condition_index"] && to_string(reason["condition_index"])}
+
+          code when code in ["no_condition_match", "no_group_type"] ->
+            {:default, nil}
+
+          code when code in ["out_of_rollout_bound", "holdout_condition_value"] ->
+            {:split, nil}
+
+          "flag_disabled" ->
+            {:disabled, nil}
+
+          _ ->
+            {:unknown, nil}
         end
 
       metadata =
@@ -179,11 +224,14 @@ if Code.ensure_loaded?(Req) do
           "id" => meta["id"],
           "reason" => reason["description"]
         }
-        |> then(fn m -> if errors?, do: Map.put(m, "errors_while_computing_flags", true), else: m end)
+        |> then(fn m ->
+          if errors?, do: Map.put(m, "errors_while_computing_flags", true), else: m
+        end)
 
       {key,
        HTTP.evaluation(key, if(is_binary(variant), do: variant, else: enabled),
-         variant: if(is_binary(variant), do: variant, else: if(enabled, do: "true", else: "false")),
+         variant:
+           if(is_binary(variant), do: variant, else: if(enabled, do: "true", else: "false")),
          reason: reason_atom,
          rule_id: rule_id,
          version: meta["version"],
