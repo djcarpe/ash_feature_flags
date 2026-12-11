@@ -20,27 +20,37 @@ defmodule AshFeatureFlags.Subscribers do
   Subscribing to `:all` receives every event; subscribing to a list of keys
   receives events for those keys plus `:refreshed` events (which mean "anything
   may have changed").
+
+      AshFeatureFlags.Subscribers.subscribe(MyApp.Flags, ["new_checkout"])
   """
 
   alias AshFeatureFlags.Event
 
-  @spec subscribe(module(), :all | [String.t() | atom()]) :: :ok
-  def subscribe(instance, :all) do
-    {:ok, _} = Registry.register(AshFeatureFlags.Registry, {instance, :all}, nil)
-    :ok
-  end
+  @doc """
+  Subscribes the caller to `:all` events of `instance` or to the given keys.
+  Subscribing again (or to overlapping keys) never delivers an event twice.
+  """
+  @spec subscribe(module(), :all | [String.t() | atom()] | String.t() | atom()) :: :ok
+  def subscribe(instance, :all), do: register(instance, :all)
 
   def subscribe(instance, keys) when is_list(keys) do
-    for key <- keys do
-      {:ok, _} = Registry.register(AshFeatureFlags.Registry, {instance, {:key, to_string(key)}}, nil)
-    end
-
-    {:ok, _} = Registry.register(AshFeatureFlags.Registry, {instance, :refreshed}, nil)
-    :ok
+    Enum.each(keys, &register(instance, {:key, to_string(&1)}))
+    register(instance, :refreshed)
   end
 
   def subscribe(instance, key), do: subscribe(instance, [key])
 
+  defp register(instance, what) do
+    key = {instance, what}
+
+    unless key in Registry.keys(AshFeatureFlags.Registry, self()) do
+      {:ok, _} = Registry.register(AshFeatureFlags.Registry, key, nil)
+    end
+
+    :ok
+  end
+
+  @doc "Removes every subscription of the caller to `instance`."
   @spec unsubscribe(module()) :: :ok
   def unsubscribe(instance) do
     for key <- Registry.keys(AshFeatureFlags.Registry, self()),
@@ -51,18 +61,27 @@ defmodule AshFeatureFlags.Subscribers do
     :ok
   end
 
+  @doc """
+  Sends `{:ash_feature_flags, instance, event}` once to every process
+  subscribed to all events, to the event's key, or (for `:refreshed`) to any key.
+  """
   @spec dispatch(module(), Event.t()) :: :ok
   def dispatch(instance, %Event{} = event) do
     message = {:ash_feature_flags, instance, event}
-    send_all = fn entries -> for {pid, _} <- entries, do: send(pid, message) end
 
-    Registry.dispatch(AshFeatureFlags.Registry, {instance, :all}, send_all)
+    specific =
+      case event do
+        %Event{type: :refreshed} -> [{instance, :refreshed}]
+        %Event{key: key} when is_binary(key) -> [{instance, {:key, key}}]
+        _ -> []
+      end
 
-    case event do
-      %Event{type: :refreshed} -> Registry.dispatch(AshFeatureFlags.Registry, {instance, :refreshed}, send_all)
-      %Event{key: key} when is_binary(key) -> Registry.dispatch(AshFeatureFlags.Registry, {instance, {:key, key}}, send_all)
-      _ -> :ok
-    end
+    # a process subscribed to :all and to the key gets the event once
+    [{instance, :all} | specific]
+    |> Enum.flat_map(&Registry.lookup(AshFeatureFlags.Registry, &1))
+    |> Enum.map(&elem(&1, 0))
+    |> Enum.uniq()
+    |> Enum.each(&send(&1, message))
 
     :ok
   end
@@ -86,6 +105,7 @@ defmodule AshFeatureFlags.Testing do
   @key __MODULE__
 
   @doc "Overrides `key` of `instance` for the current process and its callees."
+  @spec override(module(), String.t() | atom(), term()) :: :ok
   def override(instance, key, value) do
     :persistent_term.put({@key, :enabled}, true)
     overrides = Process.get({@key, instance}, %{})
@@ -94,17 +114,20 @@ defmodule AshFeatureFlags.Testing do
   end
 
   @doc "Removes overrides for the current process (all of them, or one key)."
+  @spec clear(module()) :: :ok
   def clear(instance) do
     Process.delete({@key, instance})
     :ok
   end
 
+  @spec clear(module(), String.t() | atom()) :: :ok
   def clear(instance, key) do
     Process.put({@key, instance}, Map.delete(Process.get({@key, instance}, %{}), to_string(key)))
     :ok
   end
 
   @doc "Runs `fun` with the given overrides and restores the previous ones afterwards."
+  @spec with_flags(module(), Enumerable.t(), (-> result)) :: result when result: term()
   def with_flags(instance, flags, fun) do
     previous = Process.get({@key, instance})
     Enum.each(flags, fn {k, v} -> override(instance, k, v) end)

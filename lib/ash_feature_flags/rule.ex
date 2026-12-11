@@ -33,6 +33,7 @@ defmodule AshFeatureFlags.Rule do
             rollout: nil,
             bucket_by: "targeting_key"
 
+  @doc "Builds a rule from a map (atom or string keys) or keyword list."
   @spec new(t() | map() | keyword()) :: t()
   def new(%__MODULE__{} = rule), do: rule
   def new(attrs) when is_list(attrs), do: attrs |> Map.new() |> new()
@@ -51,6 +52,7 @@ defmodule AshFeatureFlags.Rule do
     }
   end
 
+  @doc "Converts a rule into a JSON-friendly map with string keys (nil fields are left out)."
   @spec to_map(t()) :: map()
   def to_map(%__MODULE__{} = rule) do
     %{
@@ -65,6 +67,7 @@ defmodule AshFeatureFlags.Rule do
     |> Map.reject(fn {_k, v} -> is_nil(v) end)
   end
 
+  @doc "Checks that the rule serves exactly one of `variant`/`rollout` and that its conditions are valid."
   @spec validate(t()) :: :ok | {:error, String.t()}
   def validate(%__MODULE__{} = rule) do
     cond do
@@ -92,6 +95,8 @@ defmodule AshFeatureFlags.Condition do
   @moduledoc """
   One condition of a targeting rule: `attribute` `operator` `values`.
 
+      AshFeatureFlags.Condition.new(%{"attribute" => "actor.plan", "operator" => "in", "values" => ["pro"]})
+
   Supported operators: #{Enum.map_join(~w(eq neq in not_in contains not_contains starts_with ends_with matches gt gte lt lte exists not_exists semver_eq semver_gt semver_gte semver_lt semver_lte before after), ", ", &"`#{&1}`")}.
   """
 
@@ -101,8 +106,15 @@ defmodule AshFeatureFlags.Condition do
   @type t :: %__MODULE__{attribute: String.t(), operator: atom(), values: list(), negate: boolean()}
   defstruct attribute: nil, operator: :eq, values: [], negate: false
 
+  @doc "Every supported operator."
+  @spec operators() :: [atom()]
   def operators, do: @operators
 
+  @doc """
+  Builds a condition from a map (atom or string keys) or keyword list. `value`
+  is accepted for a single value; an unknown operator becomes `:invalid` so
+  `validate/1` can report it.
+  """
   @spec new(t() | map() | keyword()) :: t()
   def new(%__MODULE__{} = condition), do: condition
   def new(attrs) when is_list(attrs), do: attrs |> Map.new() |> new()
@@ -119,12 +131,14 @@ defmodule AshFeatureFlags.Condition do
     }
   end
 
+  @doc "Converts a condition into a JSON-friendly map (`negate` only when true)."
   @spec to_map(t()) :: map()
   def to_map(%__MODULE__{} = c) do
     map = %{"attribute" => c.attribute, "operator" => Atom.to_string(c.operator), "values" => c.values}
     if c.negate, do: Map.put(map, "negate", true), else: map
   end
 
+  @doc "Checks the attribute, the operator, the values and (for `matches`) the regexes."
   @spec validate(t()) :: :ok | {:error, String.t()}
   def validate(%__MODULE__{} = c) do
     cond do
