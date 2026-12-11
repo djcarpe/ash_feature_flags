@@ -76,6 +76,24 @@ defmodule AshFeatureFlags.Test.WebRouter do
       cors: true
     ]
 
+  # Test-only control endpoints for the Node client tests.
+  post "/test/flags" do
+    {:ok, body, conn} = Plug.Conn.read_body(conn)
+    {:ok, _flag} = AshFeatureFlags.Test.WebFlags.put_flag(Jason.decode!(body))
+    send_resp(conn, 204, "")
+  end
+
+  delete "/test/flags/:key" do
+    AshFeatureFlags.Instance.delete_flag(AshFeatureFlags.Test.WebFlags, key)
+    send_resp(conn, 204, "")
+  end
+
+  # Ends every open SSE stream, as a deploy would.
+  post "/test/close-streams" do
+    AshFeatureFlags.Plug.SSE.close_all(AshFeatureFlags.Test.WebFlags)
+    send_resp(conn, 204, "")
+  end
+
   match _ do
     send_resp(conn, 404, "not found")
   end

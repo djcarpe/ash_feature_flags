@@ -1,0 +1,12 @@
+{
+  "name": "ash_feature_flags-client",
+  "private": true,
+  "type": "module",
+  "main": "./ash_feature_flags.js",
+  "types": "./ash_feature_flags.d.ts",
+  "exports": {
+    ".": { "types": "./ash_feature_flags.d.ts", "default": "./ash_feature_flags.js" },
+    "./react": { "types": "./ash_feature_flags_react.d.ts", "default": "./ash_feature_flags_react.js" }
+  },
+  "sideEffects": false
+}
