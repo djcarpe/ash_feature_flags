@@ -5,14 +5,30 @@ defmodule AshFeatureFlags.Core.RuleTest do
   alias AshFeatureFlags.{Condition, Context, Evaluator, Rule}
 
   defp holds?(operator, actual, values, opts \\ []) do
-    condition = Condition.new(%{attribute: "a", operator: operator, values: values, negate: opts[:negate] || false})
+    condition =
+      Condition.new(%{
+        attribute: "a",
+        operator: operator,
+        values: values,
+        negate: opts[:negate] || false
+      })
+
     Evaluator.condition_matches?(condition, Context.new(attributes: %{"a" => actual}))
   end
 
   describe "Condition.new/1" do
     test "atom/string keys, keyword lists, single value and operator parsing" do
-      assert %Condition{attribute: "email", operator: :ends_with, values: ["@a.com"], negate: false} =
-               Condition.new(%{"attribute" => "email", "operator" => "ends_with", "values" => ["@a.com"]})
+      assert %Condition{
+               attribute: "email",
+               operator: :ends_with,
+               values: ["@a.com"],
+               negate: false
+             } =
+               Condition.new(%{
+                 "attribute" => "email",
+                 "operator" => "ends_with",
+                 "values" => ["@a.com"]
+               })
 
       assert %Condition{attribute: "n", operator: :gt, values: [3], negate: true} =
                Condition.new(attribute: :n, operator: :gt, value: 3, negate: true)
@@ -32,7 +48,8 @@ defmodule AshFeatureFlags.Core.RuleTest do
 
     test "every operator parses from its string form" do
       for op <- Condition.operators() do
-        assert Condition.new(%{"attribute" => "a", "operator" => Atom.to_string(op)}).operator == op
+        assert Condition.new(%{"attribute" => "a", "operator" => Atom.to_string(op)}).operator ==
+                 op
       end
 
       assert length(Condition.operators()) == 22
@@ -41,30 +58,53 @@ defmodule AshFeatureFlags.Core.RuleTest do
 
   describe "Condition.validate/1" do
     test "every error path" do
-      assert {:error, "condition needs an attribute"} = Condition.validate(Condition.new(%{values: [1]}))
-      assert {:error, "condition needs an attribute"} = Condition.validate(Condition.new(%{attribute: "", values: [1]}))
-      assert {:error, "unknown operator" <> _} = Condition.validate(Condition.new(%{attribute: "a", operator: "x", values: [1]}))
-      assert {:error, "condition on a needs at least one value"} = Condition.validate(Condition.new(%{attribute: "a"}))
+      assert {:error, "condition needs an attribute"} =
+               Condition.validate(Condition.new(%{values: [1]}))
+
+      assert {:error, "condition needs an attribute"} =
+               Condition.validate(Condition.new(%{attribute: "", values: [1]}))
+
+      assert {:error, "unknown operator" <> _} =
+               Condition.validate(Condition.new(%{attribute: "a", operator: "x", values: [1]}))
+
+      assert {:error, "condition on a needs at least one value"} =
+               Condition.validate(Condition.new(%{attribute: "a"}))
 
       assert {:error, "condition on a has an invalid regex"} =
-               Condition.validate(Condition.new(%{attribute: "a", operator: :matches, values: ["("]}))
+               Condition.validate(
+                 Condition.new(%{attribute: "a", operator: :matches, values: ["("]})
+               )
 
       assert {:error, "condition on a has an invalid regex"} =
-               Condition.validate(Condition.new(%{attribute: "a", operator: :matches, values: [1]}))
+               Condition.validate(
+                 Condition.new(%{attribute: "a", operator: :matches, values: [1]})
+               )
     end
 
     test "valid conditions" do
       assert :ok = Condition.validate(Condition.new(%{attribute: "a", operator: :exists}))
       assert :ok = Condition.validate(Condition.new(%{attribute: "a", operator: :not_exists}))
-      assert :ok = Condition.validate(Condition.new(%{attribute: "a", operator: :matches, values: ["^a.*$"]}))
-      assert :ok = Condition.validate(Condition.new(%{attribute: "a", operator: :in, values: [1, 2]}))
+
+      assert :ok =
+               Condition.validate(
+                 Condition.new(%{attribute: "a", operator: :matches, values: ["^a.*$"]})
+               )
+
+      assert :ok =
+               Condition.validate(Condition.new(%{attribute: "a", operator: :in, values: [1, 2]}))
     end
   end
 
   describe "Condition.to_map/1" do
     test "only includes negate when true and round-trips" do
       plain = Condition.new(attribute: "a", operator: :in, values: [1, "b"])
-      assert Condition.to_map(plain) == %{"attribute" => "a", "operator" => "in", "values" => [1, "b"]}
+
+      assert Condition.to_map(plain) == %{
+               "attribute" => "a",
+               "operator" => "in",
+               "values" => [1, "b"]
+             }
+
       negated = %{plain | negate: true}
       assert Condition.to_map(negated)["negate"] == true
       assert Condition.new(Condition.to_map(negated)) == negated
@@ -74,7 +114,14 @@ defmodule AshFeatureFlags.Core.RuleTest do
 
   describe "Rule" do
     test "new/1 defaults and parsing" do
-      assert %Rule{id: nil, match: :all, conditions: [], variant: nil, rollout: nil, bucket_by: "targeting_key"} = Rule.new(%{})
+      assert %Rule{
+               id: nil,
+               match: :all,
+               conditions: [],
+               variant: nil,
+               rollout: nil,
+               bucket_by: "targeting_key"
+             } = Rule.new(%{})
 
       rule =
         Rule.new(
@@ -86,11 +133,20 @@ defmodule AshFeatureFlags.Core.RuleTest do
           bucket_by: :tenant
         )
 
-      assert %Rule{id: "beta", match: :any, rollout: %{"on" => 50, "off" => 50}, bucket_by: "tenant"} = rule
+      assert %Rule{
+               id: "beta",
+               match: :any,
+               rollout: %{"on" => 50, "off" => 50},
+               bucket_by: "tenant"
+             } = rule
+
       assert [%Condition{attribute: "a"}] = rule.conditions
       assert Rule.new(%{"match" => "whatever"}).match == :all
       assert Rule.new(%{"bucket_by" => nil}).bucket_by == "targeting_key"
-      assert Rule.new(%{"conditions" => %{"attribute" => "x", "values" => [1]}}).conditions |> length() == 1
+
+      assert Rule.new(%{"conditions" => %{"attribute" => "x", "values" => [1]}}).conditions
+             |> length() == 1
+
       assert Rule.new(rule) == rule
     end
 
@@ -102,7 +158,9 @@ defmodule AshFeatureFlags.Core.RuleTest do
       assert map["match"] == "all"
       assert Rule.new(map) == rule
 
-      split = Rule.new(id: "s", match: :any, rollout: %{"a" => 10, "b" => 90}, bucket_by: "actor.id")
+      split =
+        Rule.new(id: "s", match: :any, rollout: %{"a" => 10, "b" => 90}, bucket_by: "actor.id")
+
       assert Rule.new(Rule.to_map(split)) == split
     end
 
@@ -118,10 +176,18 @@ defmodule AshFeatureFlags.Core.RuleTest do
                   gen all(
                         attribute <- string(:alphanumeric, min_length: 1),
                         operator <- member_of(Condition.operators()),
-                        values <- list_of(one_of([integer(), string(:alphanumeric), boolean()]), max_length: 3),
+                        values <-
+                          list_of(one_of([integer(), string(:alphanumeric), boolean()]),
+                            max_length: 3
+                          ),
                         negate <- boolean()
                       ) do
-                    %Condition{attribute: attribute, operator: operator, values: values, negate: negate}
+                    %Condition{
+                      attribute: attribute,
+                      operator: operator,
+                      values: values,
+                      negate: negate
+                    }
                   end,
                   max_length: 4
                 )
@@ -143,10 +209,17 @@ defmodule AshFeatureFlags.Core.RuleTest do
 
     test "validate/1" do
       assert {:error, "must serve a variant or a rollout"} = Rule.validate(Rule.new(%{}))
-      assert {:error, "cannot serve both a variant and a rollout"} = Rule.validate(Rule.new(variant: "on", rollout: %{"on" => 100}))
+
+      assert {:error, "cannot serve both a variant and a rollout"} =
+               Rule.validate(Rule.new(variant: "on", rollout: %{"on" => 100}))
 
       assert {:error, "condition on x needs at least one value"} =
-               Rule.validate(Rule.new(variant: "on", conditions: [%{attribute: "y", operator: :exists}, %{attribute: "x"}]))
+               Rule.validate(
+                 Rule.new(
+                   variant: "on",
+                   conditions: [%{attribute: "y", operator: :exists}, %{attribute: "x"}]
+                 )
+               )
 
       assert :ok = Rule.validate(Rule.new(variant: "on"))
       assert :ok = Rule.validate(Rule.new(rollout: %{"on" => 100}))
@@ -203,6 +276,7 @@ defmodule AshFeatureFlags.Core.RuleTest do
       refute holds?(:matches, "user-x", ["^user-\\d+$"])
       refute holds?(:matches, "anything", ["("])
       refute holds?(:starts_with, [1], ["1"])
+      assert holds?(:starts_with, Decimal.new("1.50"), ["1.5"])
       refute holds?(:matches, {:tuple}, [".*"])
     end
 
@@ -258,11 +332,31 @@ defmodule AshFeatureFlags.Core.RuleTest do
 
     test "exists / not_exists" do
       ctx = Context.new(attributes: %{"present" => false})
-      assert Evaluator.condition_matches?(Condition.new(attribute: "present", operator: :exists), ctx)
-      refute Evaluator.condition_matches?(Condition.new(attribute: "absent", operator: :exists), ctx)
-      assert Evaluator.condition_matches?(Condition.new(attribute: "absent", operator: :not_exists), ctx)
-      refute Evaluator.condition_matches?(Condition.new(attribute: "present", operator: :not_exists), ctx)
-      assert Evaluator.condition_matches?(Condition.new(attribute: "present", operator: :not_exists, negate: true), ctx)
+
+      assert Evaluator.condition_matches?(
+               Condition.new(attribute: "present", operator: :exists),
+               ctx
+             )
+
+      refute Evaluator.condition_matches?(
+               Condition.new(attribute: "absent", operator: :exists),
+               ctx
+             )
+
+      assert Evaluator.condition_matches?(
+               Condition.new(attribute: "absent", operator: :not_exists),
+               ctx
+             )
+
+      refute Evaluator.condition_matches?(
+               Condition.new(attribute: "present", operator: :not_exists),
+               ctx
+             )
+
+      assert Evaluator.condition_matches?(
+               Condition.new(attribute: "present", operator: :not_exists, negate: true),
+               ctx
+             )
     end
 
     test "negate inverts present attributes" do
@@ -275,8 +369,11 @@ defmodule AshFeatureFlags.Core.RuleTest do
       ctx = Context.new(attributes: %{})
 
       for op <- Condition.operators() -- [:exists, :not_exists], negate <- [false, true] do
-        condition = Condition.new(attribute: "missing", operator: op, values: ["x"], negate: negate)
-        refute Evaluator.condition_matches?(condition, ctx), "#{op} negate=#{negate} matched a missing attribute"
+        condition =
+          Condition.new(attribute: "missing", operator: op, values: ["x"], negate: negate)
+
+        refute Evaluator.condition_matches?(condition, ctx),
+               "#{op} negate=#{negate} matched a missing attribute"
       end
     end
 
@@ -293,7 +390,13 @@ defmodule AshFeatureFlags.Core.RuleTest do
               negate <- boolean()
             ) do
         condition = %Condition{attribute: "a", operator: op, values: values, negate: negate}
-        assert is_boolean(Evaluator.condition_matches?(condition, Context.new(attributes: %{"a" => actual})))
+
+        assert is_boolean(
+                 Evaluator.condition_matches?(
+                   condition,
+                   Context.new(attributes: %{"a" => actual})
+                 )
+               )
       end
     end
   end
@@ -315,11 +418,24 @@ defmodule AshFeatureFlags.Core.RuleTest do
       ]
 
       refute Evaluator.rule_matches?(Rule.new(variant: "on", conditions: conditions), ctx)
-      assert Evaluator.rule_matches?(Rule.new(variant: "on", match: :any, conditions: conditions), ctx)
 
-      both = [%{attribute: "plan", operator: :eq, values: ["pro"]}, %{attribute: "country", operator: :in, values: ["NL"]}]
+      assert Evaluator.rule_matches?(
+               Rule.new(variant: "on", match: :any, conditions: conditions),
+               ctx
+             )
+
+      both = [
+        %{attribute: "plan", operator: :eq, values: ["pro"]},
+        %{attribute: "country", operator: :in, values: ["NL"]}
+      ]
+
       assert Evaluator.rule_matches?(Rule.new(variant: "on", conditions: both), ctx)
-      none = [%{attribute: "plan", operator: :eq, values: ["free"]}, %{attribute: "country", operator: :eq, values: ["BE"]}]
+
+      none = [
+        %{attribute: "plan", operator: :eq, values: ["free"]},
+        %{attribute: "country", operator: :eq, values: ["BE"]}
+      ]
+
       refute Evaluator.rule_matches?(Rule.new(variant: "on", match: :any, conditions: none), ctx)
     end
   end

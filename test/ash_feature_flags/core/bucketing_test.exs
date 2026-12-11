@@ -39,7 +39,8 @@ defmodule AshFeatureFlags.Core.BucketingTest do
   describe "bucket/2" do
     test "pinned vectors (shared with other SDKs)" do
       for {salt, value, expected} <- @vectors do
-        assert Bucketing.bucket(salt, value) == expected, "bucket(#{inspect(salt)}, #{inspect(value)})"
+        assert Bucketing.bucket(salt, value) == expected,
+               "bucket(#{inspect(salt)}, #{inspect(value)})"
       end
     end
 
@@ -60,14 +61,19 @@ defmodule AshFeatureFlags.Core.BucketingTest do
     end
 
     property "is independent across salts (flags)" do
-      check all(salt_a <- string(:alphanumeric, min_length: 1), salt_b <- string(:alphanumeric, min_length: 1), salt_a != salt_b,
-                max_runs: 20) do
+      check all(
+              salt_a <- string(:alphanumeric, min_length: 1),
+              salt_b <- string(:alphanumeric, min_length: 1),
+              salt_a != salt_b,
+              max_runs: 20
+            ) do
         keys = for i <- 1..2_000, do: "user-#{i}"
         a = Enum.map(keys, &(Bucketing.bucket(salt_a, &1) < 50_000))
         b = Enum.map(keys, &(Bucketing.bucket(salt_b, &1) < 50_000))
         both = Enum.zip(a, b) |> Enum.count(fn {x, y} -> x and y end)
         # independent halves overlap on ~25% of users (500 of 2000); allow wide tolerance
-        assert both in 380..620, "overlap #{both} suggests correlated buckets for #{salt_a} / #{salt_b}"
+        assert both in 380..620,
+               "overlap #{both} suggests correlated buckets for #{salt_a} / #{salt_b}"
       end
     end
   end
@@ -81,6 +87,7 @@ defmodule AshFeatureFlags.Core.BucketingTest do
       assert Bucketing.pick(weights, 99_999) == "treatment"
 
       three = %{"c" => 33.334, "a" => 33.333, "b" => 33.333}
+
       assert Enum.map([0, 33_332, 33_333, 66_665, 66_666, 99_999], &Bucketing.pick(three, &1)) ==
                ~w(a a b b c c)
     end
@@ -107,7 +114,8 @@ defmodule AshFeatureFlags.Core.BucketingTest do
 
     property "does not depend on the order variants are given in" do
       check all(
-              names <- uniq_list_of(string(:alphanumeric, min_length: 1), min_length: 1, max_length: 6),
+              names <-
+                uniq_list_of(string(:alphanumeric, min_length: 1), min_length: 1, max_length: 6),
               raw <- list_of(integer(0..100), length: length(names)),
               bucket <- integer(0..99_999)
             ) do
@@ -138,7 +146,12 @@ defmodule AshFeatureFlags.Core.BucketingTest do
               max_runs: 10
             ) do
         flag =
-          Flag.new(key: "dist", enabled: true, salt: salt, rollout: %{"on" => split, "off" => 100 - split})
+          Flag.new(
+            key: "dist",
+            enabled: true,
+            salt: salt,
+            rollout: %{"on" => split, "off" => 100 - split}
+          )
 
         n = 20_000
 

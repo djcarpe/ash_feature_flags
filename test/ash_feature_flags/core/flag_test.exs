@@ -65,13 +65,20 @@ defmodule AshFeatureFlags.Core.FlagTest do
 
       assert Flag.new(key: "s", kind: "string").variants == %{}
       assert Flag.new(key: "s", kind: "string").default_variant == nil
-      assert Flag.new(key: "j", kind: :json, variants: [x: %{"a" => 1}]).variants == %{"x" => %{"a" => 1}}
+
+      assert Flag.new(key: "j", kind: :json, variants: [x: %{"a" => 1}]).variants == %{
+               "x" => %{"a" => 1}
+             }
     end
 
     test "boolean flags with custom variant names pick the true/false variants" do
       flag = Flag.new(key: "b", variants: %{"yes" => true, "no" => false})
       assert {flag.default_variant, flag.off_variant} == {"yes", "no"}
       assert Flag.validate(flag) == :ok
+
+      odd = Flag.new(key: "b", variants: %{"x" => "not a boolean"})
+      assert {odd.default_variant, odd.off_variant} == {"on", "off"}
+      assert {:error, _} = Flag.validate(odd)
     end
 
     test "kind strings, unknown kinds and sources" do
@@ -79,11 +86,21 @@ defmodule AshFeatureFlags.Core.FlagTest do
       assert Flag.new(key: "k", kind: "nope").kind == :json
       assert Flag.new(key: "k", kind: 42).kind == :json
       assert Flag.new(key: "k", source: "ash").source == :ash
-      assert Flag.new(key: "k", source: "never_an_existing_atom_#{System.unique_integer()}").source == :unknown
+
+      assert Flag.new(key: "k", source: "never_an_existing_atom_#{System.unique_integer()}").source ==
+               :unknown
     end
 
     test "nil fields fall back to defaults and enabled/archived must be exactly true" do
-      flag = Flag.new(%{"key" => "k", "rules" => nil, "tags" => nil, "metadata" => nil, "version" => nil})
+      flag =
+        Flag.new(%{
+          "key" => "k",
+          "rules" => nil,
+          "tags" => nil,
+          "metadata" => nil,
+          "version" => nil
+        })
+
       assert {flag.rules, flag.tags, flag.metadata, flag.version} == {[], [], %{}, 1}
       refute Flag.new(key: "k", enabled: "true").enabled
       refute Flag.new(key: "k", archived: 1).archived
@@ -98,9 +115,16 @@ defmodule AshFeatureFlags.Core.FlagTest do
     test "updated_at accepts DateTime, NaiveDateTime and ISO-8601 strings" do
       dt = ~U[2026-01-02 03:04:05.000006Z]
       assert Flag.new(key: "k", updated_at: dt).updated_at == dt
-      assert Flag.new(key: "k", updated_at: ~N[2026-01-02 03:04:05]).updated_at == ~U[2026-01-02 03:04:05Z]
-      assert Flag.new(key: "k", updated_at: "2026-01-02T03:04:05Z").updated_at == ~U[2026-01-02 03:04:05Z]
-      assert Flag.new(key: "k", updated_at: "2026-01-02T03:04:05").updated_at == ~U[2026-01-02 03:04:05Z]
+
+      assert Flag.new(key: "k", updated_at: ~N[2026-01-02 03:04:05]).updated_at ==
+               ~U[2026-01-02 03:04:05Z]
+
+      assert Flag.new(key: "k", updated_at: "2026-01-02T03:04:05Z").updated_at ==
+               ~U[2026-01-02 03:04:05Z]
+
+      assert Flag.new(key: "k", updated_at: "2026-01-02T03:04:05").updated_at ==
+               ~U[2026-01-02 03:04:05Z]
+
       assert Flag.new(key: "k", updated_at: "yesterday").updated_at == nil
     end
 
@@ -156,7 +180,9 @@ defmodule AshFeatureFlags.Core.FlagTest do
         Flag.new(
           key: "k",
           enabled: true,
-          rules: [%{id: "r", variant: "on", conditions: [%{attribute: "a", operator: :eq, values: [1]}]}],
+          rules: [
+            %{id: "r", variant: "on", conditions: [%{attribute: "a", operator: :eq, values: [1]}]}
+          ],
           updated_at: ~U[2026-01-01 00:00:00Z]
         )
 
@@ -185,7 +211,8 @@ defmodule AshFeatureFlags.Core.FlagTest do
 
     test "key errors" do
       for key <- ["", "has space", "slash/no", "ümlaut"] do
-        assert {:error, [key: _]} = Flag.validate(Flag.new(key: key)), "expected #{inspect(key)} to be invalid"
+        assert {:error, [key: _]} = Flag.validate(Flag.new(key: key)),
+               "expected #{inspect(key)} to be invalid"
       end
 
       assert {:error, [key: _]} = Flag.validate(%{Flag.new(key: "x") | key: nil})
@@ -210,14 +237,23 @@ defmodule AshFeatureFlags.Core.FlagTest do
       flag = Flag.new(key: "x", kind: :number, variants: %{"b" => "two", "a" => 1, "c" => true})
       assert {:error, [variants: "values of b, c are not of kind number"]} = Flag.validate(flag)
 
-      assert {:error, [variants: _]} = Flag.validate(Flag.new(key: "x", variants: %{"on" => 1, "off" => false}))
-      assert {:error, [variants: _]} = Flag.validate(Flag.new(key: "x", kind: :string, variants: %{"a" => 1}))
-      assert :ok = Flag.validate(Flag.new(key: "x", kind: :json, variants: %{"a" => [1, %{"b" => nil}]}))
+      assert {:error, [variants: _]} =
+               Flag.validate(Flag.new(key: "x", variants: %{"on" => 1, "off" => false}))
+
+      assert {:error, [variants: _]} =
+               Flag.validate(Flag.new(key: "x", kind: :string, variants: %{"a" => 1}))
+
+      assert :ok =
+               Flag.validate(
+                 Flag.new(key: "x", kind: :json, variants: %{"a" => [1, %{"b" => nil}]})
+               )
     end
 
     test "rollout errors" do
       base = [key: "x", enabled: true]
-      assert {:error, [rollout: "weights must add up to 100"]} = Flag.validate(Flag.new(base ++ [rollout: %{"on" => 50}]))
+
+      assert {:error, [rollout: "weights must add up to 100"]} =
+               Flag.validate(Flag.new(base ++ [rollout: %{"on" => 50}]))
 
       assert {:error, [rollout: "must map existing variants to non-negative numbers"]} =
                Flag.validate(Flag.new(base ++ [rollout: %{"on" => 50, "maybe" => 50}]))
@@ -246,7 +282,10 @@ defmodule AshFeatureFlags.Core.FlagTest do
             %{"conditions" => []},
             %{"variant" => "nope"},
             %{"rollout" => %{"on" => 10}},
-            %{"rollout" => %{"on" => 50, "off" => 50}, "conditions" => [%{"attribute" => "a", "operator" => "bogus", "values" => [1]}]},
+            %{
+              "rollout" => %{"on" => 50, "off" => 50},
+              "conditions" => [%{"attribute" => "a", "operator" => "bogus", "values" => [1]}]
+            },
             %{"variant" => "on", "rollout" => %{"on" => 100}},
             %{"rollout" => "all"}
           ]
@@ -258,7 +297,8 @@ defmodule AshFeatureFlags.Core.FlagTest do
                rules: "rule 2: must serve a variant or a rollout",
                rules: ~s(rule 3: serves unknown variant "nope"),
                rules: "rule 4: rollout weights must add up to 100",
-               rules: "rule 5: unknown operator, expected one of #{Enum.join(AshFeatureFlags.Condition.operators(), ", ")}",
+               rules:
+                 "rule 5: unknown operator, expected one of #{Enum.join(AshFeatureFlags.Condition.operators(), ", ")}",
                rules: "rule 6: cannot serve both a variant and a rollout",
                rules: "rule 7: rollout must be a map of variant => weight"
              ]
@@ -296,7 +336,14 @@ defmodule AshFeatureFlags.Core.FlagTest do
       assert fp =~ ~r/^[0-9a-f]{64}$/
       assert Flag.fingerprint(flag) == fp
 
-      bookkeeping = %{flag | version: 99, source: :ash, metadata: %{"x" => 1}, updated_at: DateTime.utc_now()}
+      bookkeeping = %{
+        flag
+        | version: 99,
+          source: :ash,
+          metadata: %{"x" => 1},
+          updated_at: DateTime.utc_now()
+      }
+
       assert Flag.fingerprint(bookkeeping) == fp
     end
 
@@ -318,11 +365,28 @@ defmodule AshFeatureFlags.Core.FlagTest do
     end
 
     property "does not depend on map insertion order" do
-      check all(pairs <- uniq_list_of(tuple({string(:alphanumeric, min_length: 1), integer()}), uniq_fun: &elem(&1, 0), min_length: 1, max_length: 40)) do
+      check all(
+              pairs <-
+                uniq_list_of(tuple({string(:alphanumeric, min_length: 1), integer()}),
+                  uniq_fun: &elem(&1, 0),
+                  min_length: 1,
+                  max_length: 40
+                )
+            ) do
         forward = Flag.new(key: "k", kind: :number, variants: Map.new(pairs), metadata: %{})
-        backward = Flag.new(key: "k", kind: :number, variants: pairs |> Enum.reverse() |> Map.new())
+
+        backward =
+          Flag.new(key: "k", kind: :number, variants: pairs |> Enum.reverse() |> Map.new())
+
         json = Flag.new(key: "k", kind: :json, variants: %{"v" => Map.new(pairs)})
-        json_rev = Flag.new(key: "k", kind: :json, variants: %{"v" => pairs |> Enum.reverse() |> Map.new()})
+
+        json_rev =
+          Flag.new(
+            key: "k",
+            kind: :json,
+            variants: %{"v" => pairs |> Enum.reverse() |> Map.new()}
+          )
+
         assert Flag.fingerprint(forward) == Flag.fingerprint(backward)
         assert Flag.fingerprint(json) == Flag.fingerprint(json_rev)
       end
@@ -355,7 +419,11 @@ defmodule AshFeatureFlags.Core.FlagTest do
     gen all(
           key <- string([?a..?z, ?0..?9, ?_, ?., ?:, ?-], min_length: 1, max_length: 20),
           kind <- member_of([:boolean, :string, :number, :json]),
-          names <- uniq_list_of(string(:alphanumeric, min_length: 1, max_length: 6), min_length: 1, max_length: 4),
+          names <-
+            uniq_list_of(string(:alphanumeric, min_length: 1, max_length: 6),
+              min_length: 1,
+              max_length: 4
+            ),
           values <- list_of(value_for(kind), length: length(names)),
           enabled <- boolean(),
           archived <- boolean(),
@@ -392,7 +460,16 @@ defmodule AshFeatureFlags.Core.FlagTest do
   defp value_for(:boolean), do: boolean()
   defp value_for(:string), do: string(:printable, max_length: 8)
   defp value_for(:number), do: one_of([integer(), float(min: -1.0e6, max: 1.0e6)])
-  defp value_for(:json), do: one_of([integer(), string(:alphanumeric), boolean(), constant(nil), list_of(integer(), max_length: 2)])
+
+  defp value_for(:json),
+    do:
+      one_of([
+        integer(),
+        string(:alphanumeric),
+        boolean(),
+        constant(nil),
+        list_of(integer(), max_length: 2)
+      ])
 
   defp rule_generator(names) do
     gen all(
@@ -402,8 +479,16 @@ defmodule AshFeatureFlags.Core.FlagTest do
           rollout? <- boolean(),
           conditions <- list_of(condition_generator(), max_length: 3)
         ) do
-      base = %{"id" => id, "match" => match, "conditions" => conditions, "bucket_by" => "targeting_key"}
-      if rollout?, do: Map.put(base, "rollout", %{variant => 100}), else: Map.put(base, "variant", variant)
+      base = %{
+        "id" => id,
+        "match" => match,
+        "conditions" => conditions,
+        "bucket_by" => "targeting_key"
+      }
+
+      if rollout?,
+        do: Map.put(base, "rollout", %{variant => 100}),
+        else: Map.put(base, "variant", variant)
     end
   end
 
@@ -411,10 +496,16 @@ defmodule AshFeatureFlags.Core.FlagTest do
     gen all(
           attribute <- string(:alphanumeric, min_length: 1),
           operator <- member_of(AshFeatureFlags.Condition.operators()),
-          values <- list_of(one_of([integer(), string(:alphanumeric)]), min_length: 1, max_length: 3),
+          values <-
+            list_of(one_of([integer(), string(:alphanumeric)]), min_length: 1, max_length: 3),
           negate <- boolean()
         ) do
-      %{"attribute" => attribute, "operator" => Atom.to_string(operator), "values" => values, "negate" => negate}
+      %{
+        "attribute" => attribute,
+        "operator" => Atom.to_string(operator),
+        "values" => values,
+        "negate" => negate
+      }
     end
   end
 end

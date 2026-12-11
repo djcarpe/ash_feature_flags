@@ -16,7 +16,9 @@ defmodule AshFeatureFlags.Test.Core do
     :telemetry.attach_many(
       id,
       events,
-      fn event, measurements, metadata, _ -> send(pid, {:telemetry, event, measurements, metadata}) end,
+      fn event, measurements, metadata, _ ->
+        send(pid, {:telemetry, event, measurements, metadata})
+      end,
       nil
     )
 
@@ -39,7 +41,8 @@ end
 
 # -- instances (each test file uses its own, so state never leaks) -----------
 
-for name <- ~w(MemoryInstance CachedInstance ConfigInstance RemoteInstance FaultyInstance AshInstance
+for name <-
+      ~w(MemoryInstance CachedInstance ConfigInstance RemoteInstance FaultyInstance AshInstance
                PolicyInstance SecondInstance TestingInstance StoreAshInstance) do
   defmodule Module.concat(AshFeatureFlags.Test.Core, name) do
     @moduledoc false
@@ -136,7 +139,9 @@ defmodule AshFeatureFlags.Test.Core.ListOnlyStore do
   @behaviour AshFeatureFlags.Store
 
   @impl true
-  def init(opts), do: {:ok, opts |> Keyword.get(:flags, []) |> Enum.map(&AshFeatureFlags.Flag.new/1)}
+  def init(opts),
+    do: {:ok, opts |> Keyword.get(:flags, []) |> Enum.map(&AshFeatureFlags.Flag.new/1)}
+
   @impl true
   def capabilities(_), do: [:list, :local_evaluation]
   @impl true
@@ -205,7 +210,7 @@ end
 
 defmodule AshFeatureFlags.Test.Core.PolicyFlag do
   @moduledoc false
-  # Anyone may read; only admins may write.
+  # Only actors may read; only admins may write; anyone may evaluate.
   use Ash.Resource,
     domain: AshFeatureFlags.Test.Core.Domain,
     data_layer: Ash.DataLayer.Ets,
@@ -214,7 +219,7 @@ defmodule AshFeatureFlags.Test.Core.PolicyFlag do
 
   policies do
     policy action_type(:read) do
-      authorize_if always()
+      authorize_if actor_present()
     end
 
     policy action([:evaluate, :evaluate_all]) do
@@ -236,7 +241,7 @@ defmodule AshFeatureFlags.Test.Core.CustomFlag do
     extensions: [AshFeatureFlags.Resource]
 
   feature_flags do
-    key_max_length 10
+    key_max_length(10)
   end
 
   attributes do
@@ -265,7 +270,7 @@ defmodule AshFeatureFlags.Test.Core.NoActionsFlag do
     extensions: [AshFeatureFlags.Resource]
 
   feature_flags do
-    define_actions? false
+    define_actions?(false)
   end
 
   actions do
@@ -303,5 +308,15 @@ defmodule AshFeatureFlags.Test.Core.CompositeActor do
 
   actions do
     defaults [:read, create: [:org_id, :user_id, :role]]
+  end
+end
+
+defmodule AshFeatureFlags.Test.Core.EmbeddedActor do
+  @moduledoc false
+  # An Ash resource with no primary key at all.
+  use Ash.Resource, data_layer: :embedded
+
+  attributes do
+    attribute :name, :string, public?: true
   end
 end

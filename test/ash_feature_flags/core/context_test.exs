@@ -21,6 +21,8 @@ defmodule AshFeatureFlags.Core.ContextTest do
     defstruct [:slug]
 
     defimpl Ash.ToTenant do
+      def to_tenant(%{slug: "map"}, _resource), do: %{nested: true}
+      def to_tenant(%{slug: "raise"}, _resource), do: raise("no tenant")
       def to_tenant(%{slug: slug}, _resource), do: "org_" <> slug
     end
   end
@@ -45,7 +47,9 @@ defmodule AshFeatureFlags.Core.ContextTest do
       ctx = Context.new(attributes: %{"targeting_key" => 42, "a" => 1})
       assert ctx.targeting_key == "42"
       assert ctx.attributes == %{"a" => 1}
-      assert Context.new(targeting_key: "explicit", attributes: %{"targeting_key" => "attr"}).targeting_key == "explicit"
+
+      assert Context.new(targeting_key: "explicit", attributes: %{"targeting_key" => "attr"}).targeting_key ==
+               "explicit"
     end
 
     test "targeting keys are strings" do
@@ -76,6 +80,11 @@ defmodule AshFeatureFlags.Core.ContextTest do
       assert Context.new(actor: %{id: nil}).targeting_key == nil
       assert Context.new(actor: %{name: "no id"}).targeting_key == nil
       assert Context.new(actor: "a string actor").targeting_key == nil
+      # an Ash resource without a primary key yields no key (not "")
+      assert Ash.Resource.Info.primary_key(AshFeatureFlags.Test.Core.EmbeddedActor) == []
+
+      assert Context.new(actor: struct(AshFeatureFlags.Test.Core.EmbeddedActor, name: "x")).targeting_key ==
+               nil
     end
 
     test "keeps the tenant and actor" do
@@ -112,6 +121,8 @@ defmodule AshFeatureFlags.Core.ContextTest do
       assert Context.get(%Context{tenant: "t"}, "tenant") == "t"
       assert Context.get(%Context{tenant: %Org{slug: "x"}}, "tenant") == "org_x"
       assert Context.get(%Context{tenant: {:weird, 1}}, "tenant") == "{:weird, 1}"
+      assert Context.get(%Context{tenant: %Org{slug: "map"}}, "tenant") =~ "Org"
+      assert Context.get(%Context{tenant: %Org{slug: "raise"}}, "tenant") =~ "Org"
     end
 
     test "actor paths", %{ctx: ctx} do
@@ -142,7 +153,9 @@ defmodule AshFeatureFlags.Core.ContextTest do
       hash = Context.hash(ctx)
       assert hash =~ ~r/^[A-Za-z0-9_-]{16}$/
       assert Context.hash(ctx) == hash
-      assert Context.hash(Context.new(targeting_key: "a", tenant: "t", attributes: %{"x" => 1})) == hash
+
+      assert Context.hash(Context.new(targeting_key: "a", tenant: "t", attributes: %{"x" => 1})) ==
+               hash
     end
 
     test "differs when anything that affects evaluation differs" do
@@ -166,7 +179,10 @@ defmodule AshFeatureFlags.Core.ContextTest do
       check all(
               pairs <-
                 uniq_list_of(
-                  tuple({string(:alphanumeric, min_length: 1), one_of([integer(), string(:alphanumeric), boolean()])}),
+                  tuple(
+                    {string(:alphanumeric, min_length: 1),
+                     one_of([integer(), string(:alphanumeric), boolean()])}
+                  ),
                   uniq_fun: &elem(&1, 0),
                   min_length: 1,
                   max_length: 60
@@ -175,7 +191,8 @@ defmodule AshFeatureFlags.Core.ContextTest do
         forward = Map.new(pairs)
         backward = pairs |> Enum.reverse() |> Map.new()
 
-        assert Context.hash(Context.new(attributes: forward)) == Context.hash(Context.new(attributes: backward))
+        assert Context.hash(Context.new(attributes: forward)) ==
+                 Context.hash(Context.new(attributes: backward))
 
         nested_f = Context.new(attributes: %{"n" => forward}, actor: %{"m" => forward})
         nested_b = Context.new(attributes: %{"n" => backward}, actor: %{"m" => backward})
@@ -257,7 +274,11 @@ defmodule AshFeatureFlags.Core.ContextTest do
     end
 
     test "client-sent actor/tenant attributes cannot impersonate" do
-      ctx = Context.from_client(%{"tenant" => "evil", "actor" => %{"role" => "admin"}}, tenant: "acme")
+      ctx =
+        Context.from_client(%{"tenant" => "evil", "actor" => %{"role" => "admin"}},
+          tenant: "acme"
+        )
+
       assert Context.get(ctx, "tenant") == "acme"
       assert Context.get(ctx, "actor.role") == nil
     end
