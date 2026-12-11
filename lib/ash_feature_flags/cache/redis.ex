@@ -13,13 +13,26 @@ if Code.ensure_loaded?(Redix) do
       host: [type: :string, doc: "Host (default `\"localhost\"` when no `:url`)."],
       port: [type: :pos_integer, doc: "Port (default 6379 when no `:url`)."],
       username: [type: :string, doc: "ACL user name (Redis 6+)."],
-      password: [type: :any, doc: "Password, or a `{module, function, args}` tuple Redix calls on each connection."],
+      password: [
+        type: :any,
+        doc: "Password, or a `{module, function, args}` tuple Redix calls on each connection."
+      ],
       database: [type: :non_neg_integer, doc: "Database number to `SELECT`."],
       ssl: [type: :boolean, doc: "Connect with TLS."],
-      socket_opts: [type: :keyword_list, doc: "Extra `:gen_tcp`/`:ssl` options, e.g. TLS verification options."],
+      socket_opts: [
+        type: :keyword_list,
+        doc: "Extra `:gen_tcp`/`:ssl` options, e.g. TLS verification options."
+      ],
       timeout: [type: :pos_integer, default: 5_000, doc: "Command timeout in milliseconds."],
-      redix_opts: [type: :keyword_list, default: [], doc: "Any other `Redix.start_link/1` options (backoff, ...)."],
-      name: [type: :atom, doc: "Base name of the connection processes. Defaults to one derived from the instance."]
+      redix_opts: [
+        type: :keyword_list,
+        default: [],
+        doc: "Any other `Redix.start_link/1` options (backoff, ...)."
+      ],
+      name: [
+        type: :atom,
+        doc: "Base name of the connection processes. Defaults to one derived from the instance."
+      ]
     ]
 
     @cache [
@@ -35,7 +48,8 @@ if Code.ensure_loaded?(Redix) do
 
     @doc false
     def redix_start_options(opts) do
-      explicit = Keyword.take(opts, [:host, :port, :username, :password, :database, :ssl, :socket_opts])
+      explicit =
+        Keyword.take(opts, [:host, :port, :username, :password, :database, :ssl, :socket_opts])
 
       base =
         case opts[:url] do
@@ -127,7 +141,10 @@ if Code.ensure_loaded?(Redix) do
       opts = Keyword.merge(defaults, opts)
 
       with {:ok, opts} <- Options.validate(opts) do
-        name = opts[:name] || Module.concat(instance || adapter, Macro.camelize("#{short(adapter)}_cache"))
+        name =
+          opts[:name] ||
+            Module.concat(instance || adapter, Macro.camelize("#{short(adapter)}_cache"))
+
         prefix = opts[:prefix] || "ash_feature_flags:#{inspect(instance || adapter)}"
         conns = for i <- 1..opts[:pool_size], do: :"#{name}.#{i}"
 
@@ -210,7 +227,8 @@ if Code.ensure_loaded?(Redix) do
 
     @doc "Returns the Redis key used for a cache key (useful for debugging with `redis-cli`)."
     @spec redis_key(state(), term()) :: String.t()
-    def redis_key(%{prefix: prefix}, key), do: prefix <> ":" <> AshFeatureFlags.Cache.encode_key(key)
+    def redis_key(%{prefix: prefix}, key),
+      do: prefix <> ":" <> AshFeatureFlags.Cache.encode_key(key)
 
     defp decode(binary) do
       {:ok, :erlang.binary_to_term(binary, [:safe])}
@@ -242,5 +260,4 @@ if Code.ensure_loaded?(Redix) do
 
     defp escape_glob(prefix), do: String.replace(prefix, ~r/[\\*?\[\]]/, "\\\\\\0")
   end
-
 end

@@ -26,7 +26,9 @@ defmodule AshFeatureFlags.Cache.RedisConformanceTest do
   end
 
   def cache_spec(_), do: {Cache.Redis, url: Servers.redis_url(), pool_size: 3}
-  def down_spec(_), do: {Cache.Redis, host: "127.0.0.1", port: Conformance.closed_port(), database: 1}
+
+  def down_spec(_),
+    do: {Cache.Redis, host: "127.0.0.1", port: Conformance.closed_port(), database: 1}
 end
 
 defmodule AshFeatureFlags.Cache.ValkeyConformanceTest do
@@ -51,7 +53,12 @@ defmodule AshFeatureFlags.Cache.CachexSharedConformanceTest do
   use Conformance
 
   setup_all do
-    start_supervised!(%{id: :shared_cachex, type: :supervisor, start: {Cachex, :start_link, [:cache_prop_shared, []]}})
+    start_supervised!(%{
+      id: :shared_cachex,
+      type: :supervisor,
+      start: {Cachex, :start_link, [:cache_prop_shared, []]}
+    })
+
     :ok
   end
 
@@ -73,12 +80,14 @@ defmodule AshFeatureFlags.Cache.TieredRedisConformanceTest do
   use Conformance
   @moduletag :redis
 
-  def cache_spec(_), do: {Cache.Tiered, l1: Cache.ETS, l2: {Cache.Redis, url: Servers.redis_url()}}
+  def cache_spec(_),
+    do: {Cache.Tiered, l1: Cache.ETS, l2: {Cache.Redis, url: Servers.redis_url()}}
 end
 
 defmodule AshFeatureFlags.Cache.TieredValkeyConformanceTest do
   use Conformance
   @moduletag :valkey
 
-  def cache_spec(_), do: {Cache.Tiered, l1: Cache.PersistentTerm, l2: {Cache.Valkey, url: Servers.valkey_url()}}
+  def cache_spec(_),
+    do: {Cache.Tiered, l1: Cache.PersistentTerm, l2: {Cache.Valkey, url: Servers.valkey_url()}}
 end

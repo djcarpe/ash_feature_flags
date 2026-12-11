@@ -44,7 +44,14 @@ defmodule AshFeatureFlags.Propagation.PG do
 
     children =
       if(own_scope?, do: [%{id: :pg_scope, start: {:pg, :start_link, [scope]}}], else: []) ++
-        [%{id: :member, start: {GenServer, :start_link, [__MODULE__, {instance, scope}, [name: member_name(instance)]]}}]
+        [
+          %{
+            id: :member,
+            start:
+              {GenServer, :start_link,
+               [__MODULE__, {instance, scope}, [name: member_name(instance)]]}
+          }
+        ]
 
     %{
       id: {__MODULE__, instance},

@@ -51,7 +51,13 @@ defmodule AshFeatureFlags.Cache.Tiered do
     with {:ok, l2_spec} <- fetch_l2(opts),
          {:ok, l1} <- init_level(Keyword.get(opts, :l1, Cache.ETS), instance),
          {:ok, l2} <- init_level(l2_spec, instance) do
-      {:ok, %{l1: l1, l2: l2, l1_ttl: Keyword.get(opts, :l1_ttl, :timer.seconds(30)), instance: instance}}
+      {:ok,
+       %{
+         l1: l1,
+         l2: l2,
+         l1_ttl: Keyword.get(opts, :l1_ttl, :timer.seconds(30)),
+         instance: instance
+       }}
     end
   end
 

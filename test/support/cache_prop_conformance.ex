@@ -66,7 +66,9 @@ defmodule AshFeatureFlags.CacheProp.Conformance do
           assert {:ok, %AshFeatureFlags.Flag{version: 4}} = cget(cache, key)
         end
 
-        test "stores every kind of value the instance caches, nil and false included", %{cache: cache} do
+        test "stores every kind of value the instance caches, nil and false included", %{
+          cache: cache
+        } do
           values = [
             :not_found,
             nil,
@@ -74,7 +76,14 @@ defmodule AshFeatureFlags.CacheProp.Conformance do
             0,
             "string",
             [AshFeatureFlags.Flag.new(key: "a"), AshFeatureFlags.Flag.new(key: "b")],
-            %{"a" => %AshFeatureFlags.Evaluation{key: "a", value: true, variant: "on", reason: :static}},
+            %{
+              "a" => %AshFeatureFlags.Evaluation{
+                key: "a",
+                value: true,
+                variant: "on",
+                reason: :static
+              }
+            },
             {:tuple, 1.5, <<1, 2, 3>>}
           ]
 
@@ -105,7 +114,10 @@ defmodule AshFeatureFlags.CacheProp.Conformance do
           assert cget(cache, {:generation, nil}) == :miss
         end
 
-        test "clear only removes the entries of its own instance", %{cache: cache, start_cache: start} do
+        test "clear only removes the entries of its own instance", %{
+          cache: cache,
+          start_cache: start
+        } do
           other = start.(__MODULE__.cache_spec(%{}))
           :ok = cput(cache, {:flag, nil, "a"}, :mine, 60_000)
           :ok = cput(other, {:flag, nil, "a"}, :theirs, 60_000)
@@ -240,7 +252,11 @@ defmodule AshFeatureFlags.CacheProp.Conformance do
             )
 
             on_exit(fn -> :telemetry.detach({__MODULE__, ref}) end)
-            %{down: Conformance.start_cache(__MODULE__.down_spec(context), clear?: false), telemetry_ref: ref}
+
+            %{
+              down: Conformance.start_cache(__MODULE__.down_spec(context), clear?: false),
+              telemetry_ref: ref
+            }
           end
 
           test "reads miss and writes succeed without raising", %{down: down, telemetry_ref: ref} do
@@ -253,7 +269,8 @@ defmodule AshFeatureFlags.CacheProp.Conformance do
             end)
 
             for op <- [:get, :put, :delete, :clear] do
-              assert_receive {:telemetry, ^ref, [:ash_feature_flags, :cache, :error], %{count: 1}, %{operation: ^op}}
+              assert_receive {:telemetry, ^ref, [:ash_feature_flags, :cache, :error], %{count: 1},
+                              %{operation: ^op}}
             end
           end
 
@@ -280,7 +297,10 @@ defmodule AshFeatureFlags.CacheProp.Conformance do
   @spec start_cache(term(), keyword()) :: {module(), Cache.state()}
   def start_cache(spec, opts \\ []) do
     {mod, cache_opts} = Cache.normalize(spec)
-    instance = Module.concat(AshFeatureFlags.CacheProp.Instance, "T#{System.unique_integer([:positive])}")
+
+    instance =
+      Module.concat(AshFeatureFlags.CacheProp.Instance, "T#{System.unique_integer([:positive])}")
+
     {:ok, state} = mod.init(Keyword.put_new(cache_opts, :instance, instance))
 
     for child <- Cache.children(mod, state) do

@@ -1,8 +1,15 @@
 if Code.ensure_loaded?(Redix) do
   defmodule AshFeatureFlags.Propagation.Redis do
     @own [
-      channel: [type: :string, doc: "Pub/sub channel. Defaults to `\"ash_feature_flags:<Instance>\"`."],
-      format: [type: {:in, [:binary, :json]}, default: :binary, doc: "Payload format of published events."],
+      channel: [
+        type: :string,
+        doc: "Pub/sub channel. Defaults to `\"ash_feature_flags:<Instance>\"`."
+      ],
+      format: [
+        type: {:in, [:binary, :json]},
+        default: :binary,
+        doc: "Payload format of published events."
+      ],
       refresh_on_reconnect: [
         type: :boolean,
         default: true,
@@ -81,7 +88,6 @@ if Code.ensure_loaded?(Redix) do
     alias AshFeatureFlags.Cache.Redis.Options
     alias AshFeatureFlags.{Event, Flag, Instance, Propagation}
 
-
     @doc false
     def schema, do: Options.connection_schema() ++ @own
 
@@ -96,8 +102,13 @@ if Code.ensure_loaded?(Redix) do
       :persistent_term.put({__MODULE__, base}, Errors.new(__MODULE__, instance, error_event()))
 
       children = [
-        Supervisor.child_spec({Redix, Keyword.put(start_opts, :name, publisher(base))}, id: :publisher),
-        %{id: :pubsub, start: {Redix.PubSub, :start_link, [Keyword.put(start_opts, :name, pubsub(base))]}},
+        Supervisor.child_spec({Redix, Keyword.put(start_opts, :name, publisher(base))},
+          id: :publisher
+        ),
+        %{
+          id: :pubsub,
+          start: {Redix.PubSub, :start_link, [Keyword.put(start_opts, :name, pubsub(base))]}
+        },
         %{
           id: :listener,
           start:
@@ -109,7 +120,8 @@ if Code.ensure_loaded?(Redix) do
                  base: base,
                  channel: channel(opts),
                  refresh_on_reconnect: opts[:refresh_on_reconnect]
-               }
+               },
+               [name: listener(base)]
              ]}
         }
       ]
@@ -125,10 +137,16 @@ if Code.ensure_loaded?(Redix) do
     @spec broadcast(keyword(), Event.t()) :: :ok
     def broadcast(opts, %Event{} = event) do
       base = base_name(opts)
-      errors = :persistent_term.get({__MODULE__, base}, nil) || Errors.new(__MODULE__, opts[:instance], error_event())
+
+      errors =
+        :persistent_term.get({__MODULE__, base}, nil) ||
+          Errors.new(__MODULE__, opts[:instance], error_event())
+
       payload = encode(event, Keyword.get(opts, :format, :binary))
 
-      case Redix.command(publisher(base), ["PUBLISH", channel(opts), payload], timeout: Keyword.get(opts, :timeout, 5_000)) do
+      case Redix.command(publisher(base), ["PUBLISH", channel(opts), payload],
+             timeout: Keyword.get(opts, :timeout, 5_000)
+           ) do
         {:ok, _receivers} -> Errors.succeeded(errors)
         {:error, reason} -> Errors.failed(errors, :publish, reason)
       end
@@ -142,14 +160,36 @@ if Code.ensure_loaded?(Redix) do
     @doc "Returns the channel an instance's events are published on."
     @spec channel(keyword()) :: String.t()
     def channel(opts) do
-      Keyword.get_lazy(opts, :channel, fn -> "ash_feature_flags:" <> inspect(Keyword.fetch!(opts, :instance)) end)
+      Keyword.get_lazy(opts, :channel, fn ->
+        "ash_feature_flags:" <> inspect(Keyword.fetch!(opts, :instance))
+      end)
     end
 
     defp error_event, do: [:ash_feature_flags, :propagation, :error]
 
-    defp base_name(opts), do: opts[:name] || Module.concat(Keyword.fetch!(opts, :instance), RedisPropagation)
+    defp base_name(opts),
+      do: opts[:name] || Module.concat(Keyword.fetch!(opts, :instance), RedisPropagation)
+
     defp publisher(base), do: :"#{base}.Publisher"
     defp pubsub(base), do: :"#{base}.PubSub"
+    defp listener(base), do: :"#{base}.Listener"
+
+    @doc """
+    Waits until the instance's subscriber is subscribed to its channel (events
+    published before that are not received). Takes the instance module, or the
+    adapter options when they include `:name`. Useful in tests and at boot.
+
+        :ok = AshFeatureFlags.Propagation.Redis.await_subscribed(MyApp.Flags)
+    """
+    @spec await_subscribed(module() | keyword(), timeout()) :: :ok
+    def await_subscribed(instance_or_opts, timeout \\ 5_000)
+
+    def await_subscribed(instance, timeout) when is_atom(instance),
+      do: await_subscribed([instance: instance], timeout)
+
+    def await_subscribed(opts, timeout) when is_list(opts) do
+      GenServer.call(listener(base_name(opts)), :await_subscribed, timeout)
+    end
 
     # -- payloads -----------------------------------------------------------------
 
@@ -176,7 +216,9 @@ if Code.ensure_loaded?(Redix) do
       end
     end
 
-    defp json_tenant(tenant) when is_binary(tenant) or is_number(tenant) or is_nil(tenant), do: tenant
+    defp json_tenant(tenant) when is_binary(tenant) or is_number(tenant) or is_nil(tenant),
+      do: tenant
+
     defp json_tenant(tenant), do: inspect(tenant)
 
     @doc """
@@ -200,7 +242,7 @@ if Code.ensure_loaded?(Redix) do
            type: type,
            key: map["key"],
            version: map["version"],
-           flag: is_map(map["flag"]) && map["flag"] |> Flag.new() |> fix_flag() || nil,
+           flag: (is_map(map["flag"]) && map["flag"] |> Flag.new() |> fix_flag()) || nil,
            tenant: map["tenant"],
            origin: map["origin"] || "unknown",
            at: parse_datetime(map["at"]) || DateTime.utc_now()
@@ -212,11 +254,15 @@ if Code.ensure_loaded?(Redix) do
       _ -> {:error, :invalid_event}
     end
 
-    defp event_type(type) when type in ~w(created updated deleted refreshed), do: {:ok, String.to_existing_atom(type)}
+    defp event_type(type) when type in ~w(created updated deleted refreshed),
+      do: {:ok, String.to_existing_atom(type)}
+
     defp event_type(_), do: :error
 
     # Flag.to_map/1 renders updated_at as ISO-8601; bring it back to a DateTime.
-    defp fix_flag(%Flag{updated_at: at} = flag) when is_binary(at), do: %{flag | updated_at: parse_datetime(at)}
+    defp fix_flag(%Flag{updated_at: at} = flag) when is_binary(at),
+      do: %{flag | updated_at: parse_datetime(at)}
+
     defp fix_flag(flag), do: flag
 
     defp parse_datetime(value) when is_binary(value) do
@@ -234,35 +280,62 @@ if Code.ensure_loaded?(Redix) do
     def init(state) do
       {:ok, ref} = Redix.PubSub.subscribe(pubsub(state.base), state.channel, self())
       errors = :persistent_term.get({__MODULE__, state.base})
-      {:ok, Map.merge(state, %{ref: ref, errors: errors, disconnected?: false})}
+
+      {:ok,
+       Map.merge(state, %{
+         ref: ref,
+         errors: errors,
+         disconnected?: false,
+         subscribed?: false,
+         waiters: []
+       })}
     end
 
     @impl GenServer
-    def handle_info({:redix_pubsub, _pid, ref, :message, %{payload: payload}}, %{ref: ref} = state) do
+    def handle_call(:await_subscribed, _from, %{subscribed?: true} = state),
+      do: {:reply, :ok, state}
+
+    def handle_call(:await_subscribed, from, state),
+      do: {:noreply, %{state | waiters: [from | state.waiters]}}
+
+    @impl GenServer
+    def handle_info(
+          {:redix_pubsub, _pid, ref, :message, %{payload: payload}},
+          %{ref: ref} = state
+        ) do
       case decode(payload, state.instance) do
         {:ok, event} ->
           apply_remote(state, event)
 
         {:error, _} ->
-          Logger.debug("[ash_feature_flags] #{inspect(state.instance)} ignored an undecodable message on #{state.channel}")
+          Logger.debug(
+            "[ash_feature_flags] #{inspect(state.instance)} ignored an undecodable message on #{state.channel}"
+          )
       end
 
       {:noreply, state}
     end
 
-    def handle_info({:redix_pubsub, _pid, ref, :disconnected, %{error: error}}, %{ref: ref} = state) do
+    def handle_info(
+          {:redix_pubsub, _pid, ref, :disconnected, %{error: error}},
+          %{ref: ref} = state
+        ) do
       Errors.failed(state.errors, :subscribe, error)
-      {:noreply, %{state | disconnected?: true}}
+      {:noreply, %{state | disconnected?: true, subscribed?: false}}
     end
 
     def handle_info({:redix_pubsub, _pid, ref, :subscribed, _}, %{ref: ref} = state) do
       Errors.succeeded(state.errors)
 
       if state.disconnected? and state.refresh_on_reconnect do
-        apply_remote(state, Event.new(state.instance, :refreshed, origin: "#{node()}/redis-reconnect"))
+        apply_remote(
+          state,
+          Event.new(state.instance, :refreshed, origin: "#{node()}/redis-reconnect")
+        )
       end
 
-      {:noreply, %{state | disconnected?: false}}
+      for waiter <- state.waiters, do: GenServer.reply(waiter, :ok)
+      {:noreply, %{state | disconnected?: false, subscribed?: true, waiters: []}}
     end
 
     def handle_info(_message, state), do: {:noreply, state}

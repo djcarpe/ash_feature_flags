@@ -5,7 +5,8 @@ defmodule AshFeatureFlags.Cache.RedisTest do
   alias AshFeatureFlags.Cache.Redis
   alias AshFeatureFlags.CacheProp.{Conformance, Servers}
 
-  defp start(opts), do: Conformance.start_cache({Redis, Keyword.merge([url: Servers.redis_url()], opts)})
+  defp start(opts),
+    do: Conformance.start_cache({Redis, Keyword.merge([url: Servers.redis_url()], opts)})
 
   test "keys are '<prefix>:<encoded key>' and the default prefix names the instance" do
     {Redis, state} = start([])
@@ -39,7 +40,12 @@ defmodule AshFeatureFlags.Cache.RedisTest do
 
     :ok = Redis.clear(state)
 
-    assert {:ok, []} = Servers.command(:redis, ["KEYS", String.replace(prefix, ["*", "[", "]", "?"], &("\\" <> &1)) <> ":*"])
+    assert {:ok, []} =
+             Servers.command(:redis, [
+               "KEYS",
+               String.replace(prefix, ["*", "[", "]", "?"], &("\\" <> &1)) <> ":*"
+             ])
+
     assert {:ok, "keep"} = Servers.command(:redis, ["GET", lookalike])
     assert {:ok, "keep"} = Servers.command(:redis, ["GET", prefix <> "-other:x"])
     Servers.command(:redis, ["DEL", lookalike, prefix <> "-other:x"])
@@ -56,7 +62,9 @@ defmodule AshFeatureFlags.Cache.RedisTest do
   end
 
   test "connects with discrete options (database from the options wins over the URL)" do
-    {Redis, state} = Conformance.start_cache({Redis, url: "redis://localhost:6379/0", database: 1, pool_size: 1})
+    {Redis, state} =
+      Conformance.start_cache({Redis, url: "redis://localhost:6379/0", database: 1, pool_size: 1})
+
     :ok = Redis.put(state, :discrete, :ok, 60_000)
     assert {:ok, 1} = Servers.command(:redis, ["EXISTS", Redis.redis_key(state, :discrete)])
 
@@ -75,8 +83,12 @@ defmodule AshFeatureFlags.Cache.RedisTest do
     assert start[:password] == "pw"
     assert start[:database] in [3, "3"]
 
-    {:ok, opts} = Options.validate(host: "h", password: "secret", ssl: true, redix_opts: [backoff_max: 1_000])
-    assert Options.redix_start_options(opts) |> Keyword.take([:host, :port, :password, :ssl, :backoff_max]) |> Enum.sort() ==
+    {:ok, opts} =
+      Options.validate(host: "h", password: "secret", ssl: true, redix_opts: [backoff_max: 1_000])
+
+    assert Options.redix_start_options(opts)
+           |> Keyword.take([:host, :port, :password, :ssl, :backoff_max])
+           |> Enum.sort() ==
              Enum.sort(host: "h", port: 6379, password: "secret", ssl: true, backoff_max: 1_000)
 
     assert {:error, _} = Redis.init(instance: X, pool_size: 0)
@@ -154,7 +166,10 @@ defmodule AshFeatureFlags.Cache.TieredTest do
 
     capture_log(fn ->
       %{tiered: t, l1: l1} =
-        start(l1: ETS, l2: {AshFeatureFlags.Cache.Redis, host: "127.0.0.1", port: Conformance.closed_port()})
+        start(
+          l1: ETS,
+          l2: {AshFeatureFlags.Cache.Redis, host: "127.0.0.1", port: Conformance.closed_port()}
+        )
 
       assert Tiered.get(t, :k) == :miss
       assert Tiered.put(t, :k, :v, 60_000) == :ok
@@ -199,7 +214,11 @@ defmodule AshFeatureFlags.Cache.NebulexTest do
   alias AshFeatureFlags.CacheProp.NebulexCache, as: TestCache
 
   test "start: starts the cache under the instance and clear: :all empties it" do
-    {_, state} = Conformance.start_cache({AshFeatureFlags.Cache.Nebulex, cache: TestCache, start: [], clear: :all})
+    {_, state} =
+      Conformance.start_cache(
+        {AshFeatureFlags.Cache.Nebulex, cache: TestCache, start: [], clear: :all}
+      )
+
     :ok = AshFeatureFlags.Cache.Nebulex.put(state, :k, 1, :infinity)
     :ok = TestCache.put(:foreign, 2)
 
@@ -210,16 +229,34 @@ defmodule AshFeatureFlags.Cache.NebulexTest do
 
   test "dynamic caches" do
     start_supervised!({TestCache, name: :cache_prop_dynamic})
-    {_, state} = Conformance.start_cache({AshFeatureFlags.Cache.Nebulex, cache: TestCache, dynamic_cache: :cache_prop_dynamic})
+
+    {_, state} =
+      Conformance.start_cache(
+        {AshFeatureFlags.Cache.Nebulex, cache: TestCache, dynamic_cache: :cache_prop_dynamic}
+      )
+
     :ok = AshFeatureFlags.Cache.Nebulex.put(state, :k, 1, :infinity)
 
     assert AshFeatureFlags.Cache.Nebulex.get(state, :k) == {:ok, 1}
-    assert {:ok, 1} = TestCache.fetch(:cache_prop_dynamic, {AshFeatureFlags.Cache.Nebulex, state.namespace, :k}, [])
+
+    assert {:ok, 1} =
+             TestCache.fetch(
+               :cache_prop_dynamic,
+               {AshFeatureFlags.Cache.Nebulex, state.namespace, :k},
+               []
+             )
   end
 
   test "a cache that is not running is a miss with telemetry, not an exception" do
     ref = make_ref()
-    :telemetry.attach(ref, [:ash_feature_flags, :cache, :error], &Conformance.forward_telemetry/4, {self(), ref})
+
+    :telemetry.attach(
+      ref,
+      [:ash_feature_flags, :cache, :error],
+      &Conformance.forward_telemetry/4,
+      {self(), ref}
+    )
+
     on_exit(fn -> :telemetry.detach(ref) end)
     {:ok, state} = AshFeatureFlags.Cache.Nebulex.init(instance: NotRunning, cache: TestCache)
 
@@ -229,13 +266,16 @@ defmodule AshFeatureFlags.Cache.NebulexTest do
       assert AshFeatureFlags.Cache.Nebulex.clear(state) == :ok
     end)
 
-    assert_receive {:telemetry, ^ref, _, _, %{operation: :get, adapter: AshFeatureFlags.Cache.Nebulex}}
+    assert_receive {:telemetry, ^ref, _, _,
+                    %{operation: :get, adapter: AshFeatureFlags.Cache.Nebulex}}
   end
 
   test "rejects modules that are not Nebulex caches" do
     assert {:error, _} = AshFeatureFlags.Cache.Nebulex.init(instance: X, cache: String)
     assert {:error, _} = AshFeatureFlags.Cache.Nebulex.init(instance: X)
-    assert {:error, _} = AshFeatureFlags.Cache.Nebulex.init(instance: X, cache: TestCache, clear: :bogus)
+
+    assert {:error, _} =
+             AshFeatureFlags.Cache.Nebulex.init(instance: X, cache: TestCache, clear: :bogus)
   end
 end
 
@@ -246,7 +286,14 @@ defmodule AshFeatureFlags.Cache.CachexTest do
 
   test "a cache that is not running is a miss with telemetry, not an exception" do
     ref = make_ref()
-    :telemetry.attach(ref, [:ash_feature_flags, :cache, :error], &Conformance.forward_telemetry/4, {self(), ref})
+
+    :telemetry.attach(
+      ref,
+      [:ash_feature_flags, :cache, :error],
+      &Conformance.forward_telemetry/4,
+      {self(), ref}
+    )
+
     on_exit(fn -> :telemetry.detach(ref) end)
     {:ok, state} = AshFeatureFlags.Cache.Cachex.init(instance: X, cache: :cache_prop_not_running)
 
@@ -257,6 +304,7 @@ defmodule AshFeatureFlags.Cache.CachexTest do
       assert AshFeatureFlags.Cache.Cachex.clear(state) == :ok
     end)
 
-    assert_receive {:telemetry, ^ref, _, _, %{operation: :get, adapter: AshFeatureFlags.Cache.Cachex}}
+    assert_receive {:telemetry, ^ref, _, _,
+                    %{operation: :get, adapter: AshFeatureFlags.Cache.Cachex}}
   end
 end

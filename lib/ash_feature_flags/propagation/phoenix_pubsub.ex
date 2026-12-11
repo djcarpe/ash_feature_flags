@@ -44,7 +44,9 @@ if Code.ensure_loaded?(Phoenix.PubSub) do
 
       %{
         id: {__MODULE__, instance},
-        start: {GenServer, :start_link, [__MODULE__, {instance, pubsub, topic(opts)}, [name: listener_name(instance)]]}
+        start:
+          {GenServer, :start_link,
+           [__MODULE__, {instance, pubsub, topic(opts)}, [name: listener_name(instance)]]}
       }
     end
 
@@ -53,13 +55,21 @@ if Code.ensure_loaded?(Phoenix.PubSub) do
     def broadcast(opts, %Event{} = event) do
       instance = Keyword.fetch!(opts, :instance)
       from = Process.whereis(listener_name(instance)) || self()
-      Phoenix.PubSub.broadcast_from(Keyword.fetch!(opts, :pubsub), from, topic(opts), {__MODULE__, event})
+
+      Phoenix.PubSub.broadcast_from(
+        Keyword.fetch!(opts, :pubsub),
+        from,
+        topic(opts),
+        {__MODULE__, event}
+      )
     end
 
     @doc "Returns the topic an instance's events are published on."
     @spec topic(keyword()) :: String.t()
     def topic(opts) do
-      Keyword.get_lazy(opts, :topic, fn -> "ash_feature_flags:" <> inspect(Keyword.fetch!(opts, :instance)) end)
+      Keyword.get_lazy(opts, :topic, fn ->
+        "ash_feature_flags:" <> inspect(Keyword.fetch!(opts, :instance))
+      end)
     end
 
     defp listener_name(instance), do: Module.concat(instance, PhoenixPubSubListener)

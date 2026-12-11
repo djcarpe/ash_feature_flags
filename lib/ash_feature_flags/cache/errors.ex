@@ -11,7 +11,12 @@ defmodule AshFeatureFlags.Cache.Errors do
 
   require Logger
 
-  @type t :: %{ref: :atomics.atomics_ref(), adapter: module(), instance: module() | nil, event: [atom()]}
+  @type t :: %{
+          ref: :atomics.atomics_ref(),
+          adapter: module(),
+          instance: module() | nil,
+          event: [atom()]
+        }
 
   @doc false
   @spec new(module(), module() | nil, [atom()]) :: t()
@@ -44,7 +49,9 @@ defmodule AshFeatureFlags.Cache.Errors do
   @spec succeeded(t()) :: :ok
   def succeeded(%{ref: ref} = errors) do
     if :atomics.get(ref, 1) == 1 and :atomics.compare_exchange(ref, 1, 1, 0) == :ok do
-      Logger.info("[ash_feature_flags] #{inspect(errors.adapter)} for #{inspect(errors.instance)} recovered")
+      Logger.info(
+        "[ash_feature_flags] #{inspect(errors.adapter)} for #{inspect(errors.instance)} recovered"
+      )
     end
 
     :ok

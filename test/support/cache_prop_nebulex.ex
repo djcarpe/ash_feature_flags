@@ -102,7 +102,8 @@ defmodule AshFeatureFlags.CacheProp.NebulexAdapter do
   end
 
   @impl Nebulex.Adapter.KV
-  def expire(meta, key, ttl, _opts), do: {:ok, :ets.update_element(meta.table, key, {3, exp(ttl)})}
+  def expire(meta, key, ttl, _opts),
+    do: {:ok, :ets.update_element(meta.table, key, {3, exp(ttl)})}
 
   @impl Nebulex.Adapter.KV
   def touch(meta, key, _opts), do: {:ok, :ets.member(meta.table, key)}
@@ -147,5 +148,7 @@ defmodule AshFeatureFlags.CacheProp.NebulexCache do
 
       start_supervised!(AshFeatureFlags.CacheProp.NebulexCache)
   """
-  use Nebulex.Cache, otp_app: :ash_feature_flags, adapter: AshFeatureFlags.CacheProp.NebulexAdapter
+  use Nebulex.Cache,
+    otp_app: :ash_feature_flags,
+    adapter: AshFeatureFlags.CacheProp.NebulexAdapter
 end
