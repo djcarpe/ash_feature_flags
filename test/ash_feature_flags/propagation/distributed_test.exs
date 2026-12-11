@@ -16,6 +16,9 @@ defmodule AshFeatureFlags.Propagation.DistributedTest do
   @pubsub AshFeatureFlags.CacheProp.Dist.PubSub
 
   setup_all do
+    # Turn distribution back off afterwards: other tests (Mnesia) hang when the
+    # node name changes under them.
+    was_alive? = Node.alive?()
     Cluster.ensure_distributed!()
     {peer_a, a} = Cluster.start_peer("a")
     {peer_b, b} = Cluster.start_peer("b")
@@ -33,6 +36,7 @@ defmodule AshFeatureFlags.Propagation.DistributedTest do
     on_exit(fn ->
       Cluster.stop_peer(peer_a)
       Cluster.stop_peer(peer_b)
+      unless was_alive?, do: Node.stop()
     end)
 
     %{a: a, b: b}

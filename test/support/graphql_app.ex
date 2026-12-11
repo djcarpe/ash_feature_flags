@@ -25,7 +25,7 @@ defmodule AshFeatureFlags.Test.GraphQL.Flag do
     type :feature_flag
 
     queries do
-      list :list_feature_flags, :read
+      list :list_feature_flags, :read, paginate_with: nil
       get :feature_flag_by_key, :read, identity: :unique_key
       action :evaluate_feature_flag, :evaluate
       action :evaluate_feature_flags, :evaluate_all

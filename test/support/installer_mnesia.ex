@@ -10,6 +10,7 @@ defmodule AshFeatureFlags.Test.InstallerMnesia do
   @spec start!() :: :ok
   def start! do
     dir = Path.join(System.tmp_dir!(), "aff_installer_mnesia_#{node()}")
+    File.rm_rf!(dir)
     Application.put_env(:mnesia, :dir, String.to_charlist(dir))
     :ok = Ash.DataLayer.Mnesia.start(__MODULE__.Domain)
     :ok = :mnesia.wait_for_tables([__MODULE__.Flag, __MODULE__.FlagAudit], 5_000)
