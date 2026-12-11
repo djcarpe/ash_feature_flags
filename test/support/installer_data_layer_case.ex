@@ -22,7 +22,6 @@ defmodule AshFeatureFlags.Test.InstallerDataLayerCase do
   @doc false
   defmacro __using__(opts) do
     quote location: :keep, bind_quoted: [opts: opts] do
-      require Ash.Query
 
       @flag Keyword.fetch!(opts, :flag)
       @audit Keyword.fetch!(opts, :audit)
