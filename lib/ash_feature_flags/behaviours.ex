@@ -20,12 +20,16 @@ defmodule AshFeatureFlags.Store do
 
   @callback init(keyword()) :: {:ok, state()} | {:error, term()}
   @callback capabilities(state()) :: [capability()]
-  @callback fetch_flag(state(), String.t(), Context.t()) :: {:ok, Flag.t()} | {:error, :not_found | term()}
+  @callback fetch_flag(state(), String.t(), Context.t()) ::
+              {:ok, Flag.t()} | {:error, :not_found | term()}
   @callback list_flags(state(), Context.t()) :: {:ok, [Flag.t()]} | {:error, term()}
-  @callback evaluate_all(state(), Context.t()) :: {:ok, %{String.t() => Evaluation.t()}} | {:error, term()}
+  @callback evaluate_all(state(), Context.t()) ::
+              {:ok, %{String.t() => Evaluation.t()}} | {:error, term()}
   @callback put_flag(state(), map(), keyword()) :: {:ok, Flag.t()} | {:error, term()}
   @callback delete_flag(state(), String.t(), keyword()) :: :ok | {:error, term()}
-  @callback children(state(), instance :: module()) :: [Supervisor.child_spec() | {module(), term()} | module()]
+  @callback children(state(), instance :: module()) :: [
+              Supervisor.child_spec() | {module(), term()} | module()
+            ]
 
   @optional_callbacks fetch_flag: 3, evaluate_all: 2, put_flag: 3, delete_flag: 3, children: 2
 

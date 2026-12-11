@@ -16,7 +16,8 @@ defmodule AshFeatureFlags.Web.TypeScriptIntegrationTest do
     previous = Application.get_all_env(:ash_typescript)
 
     on_exit(fn ->
-      for {key, _} <- Application.get_all_env(:ash_typescript), not Keyword.has_key?(previous, key),
+      for {key, _} <- Application.get_all_env(:ash_typescript),
+          not Keyword.has_key?(previous, key),
           do: Application.delete_env(:ash_typescript, key)
 
       for {key, value} <- previous, do: Application.put_env(:ash_typescript, key, value)
@@ -35,7 +36,12 @@ defmodule AshFeatureFlags.Web.TypeScriptIntegrationTest do
 
     Application.put_env(:ash_typescript, :output_file, Path.join(@out, "ash_rpc.ts"))
     Application.put_env(:ash_typescript, :types_output_file, Path.join(@out, "ash_types.ts"))
-    Application.put_env(:ash_typescript, :typed_channels_output_file, Path.join(@out, "ash_typed_channels.ts"))
+
+    Application.put_env(
+      :ash_typescript,
+      :typed_channels_output_file,
+      Path.join(@out, "ash_typed_channels.ts")
+    )
 
     {:ok, files} = AshTypescript.Codegen.Orchestrator.generate(:ash_feature_flags)
 
@@ -72,7 +78,9 @@ defmodule AshFeatureFlags.Web.TypeScriptIntegrationTest do
     )
 
     {output, status} =
-      System.cmd(Path.join(node_bin(), "tsc"), ["-p", Path.join(@out, "tsconfig.json"), "--strict"],
+      System.cmd(
+        Path.join(node_bin(), "tsc"),
+        ["-p", Path.join(@out, "tsconfig.json"), "--strict"],
         env: [{"PATH", node_bin() <> ":" <> System.get_env("PATH", "")}],
         stderr_to_stdout: true
       )
@@ -91,21 +99,38 @@ defmodule AshFeatureFlags.Web.TypeScriptIntegrationTest do
         enabled: true,
         variants: %{"a" => %{"max" => 3}, "b" => [1, 2]},
         default_variant: "a",
-        rules: [%{id: "nl", conditions: [%{attribute: "country", operator: "eq", values: ["NL"]}], variant: "b"}]
+        rules: [
+          %{
+            id: "nl",
+            conditions: [%{attribute: "country", operator: "eq", values: ["NL"]}],
+            variant: "b"
+          }
+        ]
       },
       authorize?: false
     )
 
     run = fn params -> AshRpc.run_action(AshTypescript.RpcProfile, %AshRpc.Context{}, params) end
 
-    assert %{"success" => true, "data" => %{"key" => "rpc_flag", "value" => true, "variant" => "on", "reason" => "STATIC"}} =
+    assert %{
+             "success" => true,
+             "data" => %{
+               "key" => "rpc_flag",
+               "value" => true,
+               "variant" => "on",
+               "reason" => "STATIC"
+             }
+           } =
              run.(%{
                "action" => "evaluate_flag",
                "input" => %{"key" => "rpc_flag"},
                "fields" => ["key", "value", "variant", "reason"]
              })
 
-    assert %{"success" => true, "data" => %{"value" => [1, 2], "ruleId" => "nl", "reason" => "TARGETING_MATCH"}} =
+    assert %{
+             "success" => true,
+             "data" => %{"value" => [1, 2], "ruleId" => "nl", "reason" => "TARGETING_MATCH"}
+           } =
              run.(%{
                "action" => "evaluate_flag",
                "input" => %{"key" => "rpc_theme", "context" => %{"country" => "NL"}},
@@ -113,10 +138,18 @@ defmodule AshFeatureFlags.Web.TypeScriptIntegrationTest do
              })
 
     assert %{"success" => true, "data" => %{"value" => %{"max" => 3}}} =
-             run.(%{"action" => "evaluate_flag", "input" => %{"key" => "rpc_theme"}, "fields" => ["value"]})
+             run.(%{
+               "action" => "evaluate_flag",
+               "input" => %{"key" => "rpc_theme"},
+               "fields" => ["value"]
+             })
 
     assert %{"success" => true, "data" => %{"key" => "missing", "error" => "FLAG_NOT_FOUND"}} =
-             run.(%{"action" => "evaluate_flag", "input" => %{"key" => "missing"}, "fields" => ["key", "error"]})
+             run.(%{
+               "action" => "evaluate_flag",
+               "input" => %{"key" => "missing"},
+               "fields" => ["key", "error"]
+             })
 
     assert %{"success" => true, "data" => all} =
              run.(%{"action" => "evaluate_flags", "input" => %{}, "fields" => ["key", "value"]})
@@ -126,11 +159,18 @@ defmodule AshFeatureFlags.Web.TypeScriptIntegrationTest do
     assert %{"success" => true, "data" => records} =
              run.(%{
                "action" => "list_flags",
-               "fields" => ["key", "enabled", %{"evaluation" => %{"args" => %{}, "fields" => ["value"]}}],
+               "fields" => [
+                 "key",
+                 "enabled",
+                 %{"evaluation" => %{"args" => %{}, "fields" => ["value"]}}
+               ],
                "sort" => "key"
              })
 
-    assert [%{"key" => "rpc_flag", "enabled" => true, "evaluation" => %{"value" => true}}, %{"key" => "rpc_theme"}] =
+    assert [
+             %{"key" => "rpc_flag", "enabled" => true, "evaluation" => %{"value" => true}},
+             %{"key" => "rpc_theme"}
+           ] =
              records
   end
 
@@ -141,7 +181,13 @@ defmodule AshFeatureFlags.Web.TypeScriptIntegrationTest do
       |> subscribe_and_join(WebTsChannel, "flag_events:all")
 
     flag = Ash.create!(WebTsFlag, %{key: "pushed", enabled: false}, authorize?: false)
-    assert_push "flag_created", %{"key" => "pushed", "version" => 1, "enabled" => false, "archived" => false}
+
+    assert_push "flag_created", %{
+      "key" => "pushed",
+      "version" => 1,
+      "enabled" => false,
+      "archived" => false
+    }
 
     flag = flag |> Ash.Changeset.for_update(:enable, %{}) |> Ash.update!(authorize?: false)
     assert_push "flag_updated", %{"key" => "pushed", "version" => 2, "enabled" => true}
@@ -154,10 +200,20 @@ defmodule AshFeatureFlags.Web.TypeScriptIntegrationTest do
     socket = socket(AshFeatureFlags.Test.WebSocket, nil, %{})
 
     assert {:error, %{reason: "unauthorized"}} =
-             AshFeatureFlags.TypeScript.Channel.join(fn _, _, _ -> false end, "flag_events:all", %{}, socket)
+             AshFeatureFlags.TypeScript.Channel.join(
+               fn _, _, _ -> false end,
+               "flag_events:all",
+               %{},
+               socket
+             )
 
     assert {:ok, ^socket} =
-             AshFeatureFlags.TypeScript.Channel.join({__MODULE__, :allow?, [:yes]}, "flag_events:all", %{}, socket)
+             AshFeatureFlags.TypeScript.Channel.join(
+               {__MODULE__, :allow?, [:yes]},
+               "flag_events:all",
+               %{},
+               socket
+             )
   end
 
   def allow?(_topic, _params, _socket, :yes), do: true

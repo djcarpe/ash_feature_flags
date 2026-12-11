@@ -20,11 +20,15 @@ defmodule AshFeatureFlags.Web.ChannelTest do
   end
 
   test "join replies with the snapshot for the socket's actor and the join context" do
-    {:ok, reply, _socket} = join_flags(%{user: %{id: "1", admin: true}}, "feature_flags", %{"context" => %{"country" => "NL"}})
+    {:ok, reply, _socket} =
+      join_flags(%{user: %{id: "1", admin: true}}, "feature_flags", %{
+        "context" => %{"country" => "NL"}
+      })
 
     assert %{"flags" => flags, "etag" => etag} = reply
     assert is_binary(etag)
     assert flags["admin_panel"]["value"] == true
+
     assert flags["theme"] |> Map.take(["value", "reason", "ruleId"]) ==
              %{"value" => "neo", "reason" => "TARGETING_MATCH", "ruleId" => "beta"}
 
@@ -34,7 +38,8 @@ defmodule AshFeatureFlags.Web.ChannelTest do
   end
 
   test "pushes flags_changed with only what changed for this socket" do
-    {:ok, _reply, _socket} = join_flags(%{}, "feature_flags:anything", %{"context" => %{"country" => "DE"}})
+    {:ok, _reply, _socket} =
+      join_flags(%{}, "feature_flags:anything", %{"context" => %{"country" => "DE"}})
 
     {:ok, _} = WebFlags.put_flag(%{key: "new_checkout", enabled: false})
     assert_push "flags_changed", %{"flags" => flags, "removed" => [], "etag" => _}
@@ -71,7 +76,10 @@ defmodule AshFeatureFlags.Web.ChannelTest do
     assert_reply ref, :ok, %{"flags" => %{"theme" => %{"value" => "neo"}}}
 
     {:ok, _} = WebFlags.put_flag(%{key: "theme", enabled: false})
-    assert_push "flags_changed", %{"flags" => %{"theme" => %{"value" => "classic", "reason" => "DISABLED"}}}
+
+    assert_push "flags_changed", %{
+      "flags" => %{"theme" => %{"value" => "classic", "reason" => "DISABLED"}}
+    }
 
     ref = push(socket, "nope", %{})
     assert_reply ref, :error, %{"reason" => _}
@@ -86,8 +94,15 @@ defmodule AshFeatureFlags.Web.ChannelTest do
   end
 
   test "the channel module can be routed to directly with options in assigns" do
-    socket = socket(WebSocket, nil, %{user: %{id: "1", admin: true}, ash_feature_flags: [instance: WebFlags, actor: :user]})
-    {:ok, reply, _} = subscribe_and_join(socket, AshFeatureFlags.Phoenix.Channel, "feature_flags:x", %{})
+    socket =
+      socket(WebSocket, nil, %{
+        user: %{id: "1", admin: true},
+        ash_feature_flags: [instance: WebFlags, actor: :user]
+      })
+
+    {:ok, reply, _} =
+      subscribe_and_join(socket, AshFeatureFlags.Phoenix.Channel, "feature_flags:x", %{})
+
     assert reply["flags"]["admin_panel"]["value"] == true
 
     {:ok, _} = WebFlags.put_flag(%{key: "dark_mode", enabled: true})
@@ -96,9 +111,16 @@ defmodule AshFeatureFlags.Web.ChannelTest do
 
   test "join errors" do
     assert {:error, %{reason: "unknown topic"}} = join_flags(%{}, "other")
-    assert {:error, %{reason: "context must be an object"}} = join_flags(%{}, "feature_flags", %{"context" => 1})
 
-    socket = socket(WebSocket, nil, %{ash_feature_flags: [instance: WebFlags, authorize: fn _ -> false end]})
-    assert {:error, %{reason: "unauthorized"}} = subscribe_and_join(socket, AshFeatureFlags.Phoenix.Channel, "feature_flags", %{})
+    assert {:error, %{reason: "context must be an object"}} =
+             join_flags(%{}, "feature_flags", %{"context" => 1})
+
+    socket =
+      socket(WebSocket, nil, %{
+        ash_feature_flags: [instance: WebFlags, authorize: fn _ -> false end]
+      })
+
+    assert {:error, %{reason: "unauthorized"}} =
+             subscribe_and_join(socket, AshFeatureFlags.Phoenix.Channel, "feature_flags", %{})
   end
 end

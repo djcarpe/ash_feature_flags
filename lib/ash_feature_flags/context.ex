@@ -120,10 +120,17 @@ defmodule AshFeatureFlags.Context do
       end
 
     case Enum.map(pkey, &Map.get(actor, &1)) do
-      [] -> nil
-      [nil] -> nil
-      [value] -> to_string(value)
-      values -> if Enum.any?(values, &is_nil/1), do: nil, else: Enum.map_join(values, ":", &to_string/1)
+      [] ->
+        nil
+
+      [nil] ->
+        nil
+
+      [value] ->
+        to_string(value)
+
+      values ->
+        if Enum.any?(values, &is_nil/1), do: nil, else: Enum.map_join(values, ":", &to_string/1)
     end
   end
 
@@ -178,9 +185,15 @@ defmodule AshFeatureFlags.Context do
   defp jsonable(%NaiveDateTime{} = dt), do: NaiveDateTime.to_iso8601(dt)
   defp jsonable(%Date{} = d), do: Date.to_iso8601(d)
   defp jsonable(%Decimal{} = d), do: Decimal.to_string(d)
-  defp jsonable(atom) when is_atom(atom) and atom not in [nil, true, false], do: Atom.to_string(atom)
+
+  defp jsonable(atom) when is_atom(atom) and atom not in [nil, true, false],
+    do: Atom.to_string(atom)
+
   defp jsonable(%{__struct__: _} = s), do: inspect(s)
-  defp jsonable(map) when is_map(map), do: Map.new(map, fn {k, v} -> {to_string(k), jsonable(v)} end)
+
+  defp jsonable(map) when is_map(map),
+    do: Map.new(map, fn {k, v} -> {to_string(k), jsonable(v)} end)
+
   defp jsonable(list) when is_list(list), do: Enum.map(list, &jsonable/1)
   defp jsonable(tuple) when is_tuple(tuple), do: inspect(tuple)
   defp jsonable(other), do: other
@@ -198,7 +211,8 @@ defmodule AshFeatureFlags.Evaluation do
       %AshFeatureFlags.Evaluation{key: "beta", value: true, variant: "on", reason: :static}
   """
 
-  @type reason :: :static | :default | :targeting_match | :split | :disabled | :cached | :error | :unknown
+  @type reason ::
+          :static | :default | :targeting_match | :split | :disabled | :cached | :error | :unknown
   @type error :: :flag_not_found | :type_mismatch | :provider_error | :general | nil
 
   @type t :: %__MODULE__{

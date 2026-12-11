@@ -31,20 +31,20 @@ defmodule AshFeatureFlags.Test.JsonApi.Flag do
     type "feature_flag"
 
     routes do
-      base "/feature_flags"
+      base("/feature_flags")
 
-      index :read
-      get :read
+      index(:read)
+      get(:read)
       get :by_key, route: "/by_key/:key"
-      post :create
-      patch :update
-      patch :enable, route: "/:id/enable"
-      patch :disable, route: "/:id/disable"
-      patch :archive, route: "/:id/archive"
-      delete :destroy
-      route :post, "/evaluate", :evaluate
-      route :get, "/evaluate/:key", :evaluate
-      route :post, "/evaluate_all", :evaluate_all
+      post(:create)
+      patch(:update)
+      patch(:enable, route: "/:id/enable")
+      patch(:disable, route: "/:id/disable")
+      patch(:archive, route: "/:id/archive")
+      delete(:destroy)
+      route(:post, "/evaluate", :evaluate)
+      route(:get, "/evaluate/:key", :evaluate)
+      route(:post, "/evaluate_all", :evaluate_all)
     end
   end
 end
@@ -59,7 +59,9 @@ end
 
 defmodule AshFeatureFlags.Test.JsonApi.Router do
   @moduledoc false
-  use AshJsonApi.Router, domains: [AshFeatureFlags.Test.JsonApi.Domain], json_schema: "/json_schema"
+  use AshJsonApi.Router,
+    domains: [AshFeatureFlags.Test.JsonApi.Domain],
+    json_schema: "/json_schema"
 end
 
 defmodule AshFeatureFlags.JsonApiTest do
@@ -91,8 +93,11 @@ defmodule AshFeatureFlags.JsonApiTest do
     |> then(fn conn -> {conn.status, Jason.decode!(conn.resp_body)} end)
   end
 
-  defp create_body(attributes), do: %{"data" => %{"type" => "feature_flag", "attributes" => attributes}}
-  defp update_body(id, attributes), do: %{"data" => %{"type" => "feature_flag", "id" => id, "attributes" => attributes}}
+  defp create_body(attributes),
+    do: %{"data" => %{"type" => "feature_flag", "attributes" => attributes}}
+
+  defp update_body(id, attributes),
+    do: %{"data" => %{"type" => "feature_flag", "id" => id, "attributes" => attributes}}
 
   test "post, index, get, get by key, patch and delete" do
     attributes = %{
@@ -121,7 +126,17 @@ defmodule AshFeatureFlags.JsonApiTest do
 
     assert [%{"id" => "pro", "variant" => "on"}] = created["attributes"]["rules"]
 
-    assert {201, _} = request(:post, "/feature_flags", create_body(%{"key" => "theme", "kind" => "string", "variants" => %{"a" => "classic"}, "default_variant" => "a"}))
+    assert {201, _} =
+             request(
+               :post,
+               "/feature_flags",
+               create_body(%{
+                 "key" => "theme",
+                 "kind" => "string",
+                 "variants" => %{"a" => "classic"},
+                 "default_variant" => "a"
+               })
+             )
 
     assert {200, %{"data" => list}} = request(:get, "/feature_flags?sort=key")
     assert Enum.map(list, & &1["attributes"]["key"]) == ["checkout", "theme"]
@@ -130,16 +145,24 @@ defmodule AshFeatureFlags.JsonApiTest do
     assert {200, %{"data" => %{"id" => ^id}}} = request(:get, "/feature_flags/by_key/checkout")
     assert {404, %{"errors" => [_ | _]}} = request(:get, "/feature_flags/by_key/nope")
 
-    assert {200, %{"data" => updated}} = request(:patch, "/feature_flags/#{id}", update_body(id, %{"rules" => []}))
+    assert {200, %{"data" => updated}} =
+             request(:patch, "/feature_flags/#{id}", update_body(id, %{"rules" => []}))
+
     assert %{"rules" => [], "version" => 2} = updated["attributes"]
 
-    assert {200, %{"data" => disabled}} = request(:patch, "/feature_flags/#{id}/disable", update_body(id, %{}))
+    assert {200, %{"data" => disabled}} =
+             request(:patch, "/feature_flags/#{id}/disable", update_body(id, %{}))
+
     assert %{"enabled" => false, "version" => 3} = disabled["attributes"]
 
-    assert {200, %{"data" => enabled}} = request(:patch, "/feature_flags/#{id}/enable", update_body(id, %{}))
+    assert {200, %{"data" => enabled}} =
+             request(:patch, "/feature_flags/#{id}/enable", update_body(id, %{}))
+
     assert %{"enabled" => true, "version" => 4} = enabled["attributes"]
 
-    assert {200, %{"data" => archived}} = request(:patch, "/feature_flags/#{id}/archive", update_body(id, %{}))
+    assert {200, %{"data" => archived}} =
+             request(:patch, "/feature_flags/#{id}/archive", update_body(id, %{}))
+
     assert %{"archived" => true, "version" => 5} = archived["attributes"]
 
     assert {200, _} = request(:delete, "/feature_flags/#{id}")
@@ -148,13 +171,22 @@ defmodule AshFeatureFlags.JsonApiTest do
 
   test "invalid definitions are rejected with field errors" do
     assert {400, %{"errors" => [error | _]}} =
-             request(:post, "/feature_flags", create_body(%{"key" => "bad", "default_variant" => "missing"}))
+             request(
+               :post,
+               "/feature_flags",
+               create_body(%{"key" => "bad", "default_variant" => "missing"})
+             )
 
     assert error["source"]["pointer"] =~ "/data/attributes/"
   end
 
   test "the evaluation calculation is evaluated for the request's actor" do
-    create_flag!(Flag, %{key: "checkout", enabled: true, default_variant: "off", rules: [pro_rule()]})
+    create_flag!(Flag, %{
+      key: "checkout",
+      enabled: true,
+      default_variant: "off",
+      rules: [pro_rule()]
+    })
 
     path = "/feature_flags/by_key/checkout?fields[feature_flag]=key,evaluation"
 
@@ -174,27 +206,59 @@ defmodule AshFeatureFlags.JsonApiTest do
              }
            }
 
-    assert {200, %{"data" => %{"attributes" => %{"evaluation" => free}}}} = request(:get, path, nil, user("free"))
+    assert {200, %{"data" => %{"attributes" => %{"evaluation" => free}}}} =
+             request(:get, path, nil, user("free"))
+
     assert %{"value" => false, "variant" => "off", "reason" => "DEFAULT"} = free
   end
 
   test "calculation arguments go in field_inputs" do
-    eu_rule = %{"id" => "eu", "conditions" => [%{"attribute" => "country", "operator" => "eq", "values" => ["NL"]}], "variant" => "on"}
-    create_flag!(Flag, %{key: "eu_banner", enabled: true, default_variant: "off", rules: [eu_rule]})
+    eu_rule = %{
+      "id" => "eu",
+      "conditions" => [%{"attribute" => "country", "operator" => "eq", "values" => ["NL"]}],
+      "variant" => "on"
+    }
+
+    create_flag!(Flag, %{
+      key: "eu_banner",
+      enabled: true,
+      default_variant: "off",
+      rules: [eu_rule]
+    })
 
     path =
       "/feature_flags/by_key/eu_banner?fields[feature_flag]=evaluation" <>
         "&field_inputs[feature_flag][evaluation][attributes][country]=NL"
 
-    assert {200, %{"data" => %{"attributes" => %{"evaluation" => evaluation}}}} = request(:get, path)
+    assert {200, %{"data" => %{"attributes" => %{"evaluation" => evaluation}}}} =
+             request(:get, path)
+
     assert %{"value" => true, "reason" => "TARGETING_MATCH", "rule_id" => "eu"} = evaluation
   end
 
   test "the generic evaluate actions are routes that return the typed results" do
-    create_flag!(Flag, %{key: "checkout", enabled: true, default_variant: "off", rules: [pro_rule()]})
-    create_flag!(Flag, %{key: "limits", kind: :json, variants: %{"v1" => %{"max" => 3}}, default_variant: "v1", enabled: true})
+    create_flag!(Flag, %{
+      key: "checkout",
+      enabled: true,
+      default_variant: "off",
+      rules: [pro_rule()]
+    })
 
-    assert {201, pro} = request(:post, "/feature_flags/evaluate", %{"data" => %{"key" => "checkout"}}, user("pro"))
+    create_flag!(Flag, %{
+      key: "limits",
+      kind: :json,
+      variants: %{"v1" => %{"max" => 3}},
+      default_variant: "v1",
+      enabled: true
+    })
+
+    assert {201, pro} =
+             request(
+               :post,
+               "/feature_flags/evaluate",
+               %{"data" => %{"key" => "checkout"}},
+               user("pro")
+             )
 
     assert pro == %{
              "key" => "checkout",
@@ -208,21 +272,42 @@ defmodule AshFeatureFlags.JsonApiTest do
            }
 
     assert {201, %{"value" => false, "reason" => "DEFAULT"}} =
-             request(:post, "/feature_flags/evaluate", %{"data" => %{"key" => "checkout", "context" => %{"targetingKey" => "u-1"}}}, user("free"))
+             request(
+               :post,
+               "/feature_flags/evaluate",
+               %{"data" => %{"key" => "checkout", "context" => %{"targetingKey" => "u-1"}}},
+               user("free")
+             )
 
     assert {201, %{"reason" => "ERROR", "error" => "FLAG_NOT_FOUND"}} =
              request(:post, "/feature_flags/evaluate", %{"data" => %{"key" => "nope"}})
 
     # GET with the key in the path and the context as query parameters
-    eu_rule = %{"id" => "eu", "conditions" => [%{"attribute" => "country", "operator" => "eq", "values" => ["NL"]}], "variant" => "on"}
-    create_flag!(Flag, %{key: "eu_banner", enabled: true, default_variant: "off", rules: [eu_rule]})
+    eu_rule = %{
+      "id" => "eu",
+      "conditions" => [%{"attribute" => "country", "operator" => "eq", "values" => ["NL"]}],
+      "variant" => "on"
+    }
+
+    create_flag!(Flag, %{
+      key: "eu_banner",
+      enabled: true,
+      default_variant: "off",
+      rules: [eu_rule]
+    })
 
     assert {200, %{"value" => true, "rule_id" => "eu"}} =
              request(:get, "/feature_flags/evaluate/eu_banner?context[country]=NL")
 
     assert {200, %{"value" => false}} = request(:get, "/feature_flags/evaluate/eu_banner")
 
-    assert {201, all} = request(:post, "/feature_flags/evaluate_all", %{"data" => %{"context" => %{"plan" => "x"}}}, user("pro"))
+    assert {201, all} =
+             request(
+               :post,
+               "/feature_flags/evaluate_all",
+               %{"data" => %{"context" => %{"plan" => "x"}}},
+               user("pro")
+             )
 
     assert [
              %{"key" => "checkout", "value" => true},
@@ -233,12 +318,20 @@ defmodule AshFeatureFlags.JsonApiTest do
 
   test "writes through JSON:API reach the instance" do
     Flags.subscribe()
-    assert {201, %{"data" => %{"id" => id}}} = request(:post, "/feature_flags", create_body(%{"key" => "live", "enabled" => true}))
-    assert_receive {:ash_feature_flags, Flags, %AshFeatureFlags.Event{type: :created, key: "live"}}
+
+    assert {201, %{"data" => %{"id" => id}}} =
+             request(:post, "/feature_flags", create_body(%{"key" => "live", "enabled" => true}))
+
+    assert_receive {:ash_feature_flags, Flags,
+                    %AshFeatureFlags.Event{type: :created, key: "live"}}
+
     assert Flags.enabled?(:live)
 
     assert {200, _} = request(:patch, "/feature_flags/#{id}/disable", update_body(id, %{}))
-    assert_receive {:ash_feature_flags, Flags, %AshFeatureFlags.Event{type: :updated, key: "live", version: 2}}
+
+    assert_receive {:ash_feature_flags, Flags,
+                    %AshFeatureFlags.Event{type: :updated, key: "live", version: 2}}
+
     refute Flags.enabled?(:live)
   end
 

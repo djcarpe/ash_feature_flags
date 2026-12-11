@@ -5,7 +5,8 @@ defmodule AshFeatureFlags.Application do
   @impl true
   def start(_type, _args) do
     children = [
-      {Registry, keys: :duplicate, name: AshFeatureFlags.Registry, partitions: System.schedulers_online()}
+      {Registry,
+       keys: :duplicate, name: AshFeatureFlags.Registry, partitions: System.schedulers_online()}
     ]
 
     Supervisor.start_link(children, strategy: :one_for_one, name: AshFeatureFlags.Supervisor)
@@ -135,7 +136,9 @@ defmodule AshFeatureFlags.Testing do
     try do
       fun.()
     after
-      if previous, do: Process.put({@key, instance}, previous), else: Process.delete({@key, instance})
+      if previous,
+        do: Process.put({@key, instance}, previous),
+        else: Process.delete({@key, instance})
     end
   end
 
@@ -172,7 +175,8 @@ defmodule AshFeatureFlags.Testing do
           _ -> %{}
         end
 
-      nil -> %{}
+      nil ->
+        %{}
     end
   end
 

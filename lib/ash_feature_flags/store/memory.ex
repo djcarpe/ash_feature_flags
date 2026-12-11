@@ -21,7 +21,9 @@ defmodule AshFeatureFlags.Store.Memory do
   @impl true
   def init(opts) do
     instance = Keyword.fetch!(opts, :instance)
-    {:ok, %{instance: instance, table: table_name(instance), flags: Keyword.get(opts, :flags, [])}}
+
+    {:ok,
+     %{instance: instance, table: table_name(instance), flags: Keyword.get(opts, :flags, [])}}
   end
 
   @impl true
@@ -78,12 +80,23 @@ defmodule AshFeatureFlags.Store.Memory do
 
     merged = Map.merge(existing, Map.new(attrs, fn {k, v} -> {to_string(k), v} end))
     flag = Flag.new(merged)
-    flag = %{flag | version: (existing["version"] || 0) + 1, source: :memory, updated_at: DateTime.utc_now()}
+
+    flag = %{
+      flag
+      | version: (existing["version"] || 0) + 1,
+        source: :memory,
+        updated_at: DateTime.utc_now()
+    }
 
     case Flag.validate(flag) do
       :ok ->
         :ets.insert(state.table, {flag.key, flag})
-        Instance.publish(state.instance, Event.new(state.instance, type, key: flag.key, version: flag.version, flag: flag))
+
+        Instance.publish(
+          state.instance,
+          Event.new(state.instance, type, key: flag.key, version: flag.version, flag: flag)
+        )
+
         {:ok, flag}
 
       {:error, errors} ->
@@ -96,7 +109,12 @@ defmodule AshFeatureFlags.Store.Memory do
     case fetch_flag(state, key, nil) do
       {:ok, flag} ->
         :ets.delete(state.table, key)
-        Instance.publish(state.instance, Event.new(state.instance, :deleted, key: key, version: flag.version + 1))
+
+        Instance.publish(
+          state.instance,
+          Event.new(state.instance, :deleted, key: key, version: flag.version + 1)
+        )
+
         :ok
 
       error ->

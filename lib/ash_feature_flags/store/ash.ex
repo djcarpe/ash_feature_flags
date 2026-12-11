@@ -36,7 +36,8 @@ defmodule AshFeatureFlags.Store.Ash do
     resource = Keyword.fetch!(opts, :resource)
 
     unless AshFeatureFlags.Resource.Info.flag_resource?(resource) do
-      raise ArgumentError, "#{inspect(resource)} does not use the AshFeatureFlags.Resource extension"
+      raise ArgumentError,
+            "#{inspect(resource)} does not use the AshFeatureFlags.Resource extension"
     end
 
     instance = Keyword.fetch!(opts, :instance)
@@ -46,7 +47,9 @@ defmodule AshFeatureFlags.Store.Ash do
      %{
        resource: resource,
        instance: instance,
-       read_action: Keyword.get(opts, :read_action) || Ash.Resource.Info.primary_action!(resource, :read).name,
+       read_action:
+         Keyword.get(opts, :read_action) ||
+           Ash.Resource.Info.primary_action!(resource, :read).name,
        authorize?: Keyword.get(opts, :authorize?, false),
        actor: Keyword.get(opts, :actor)
      }}
@@ -90,7 +93,13 @@ defmodule AshFeatureFlags.Store.Ash do
     attrs = Map.new(attrs, fn {k, v} -> {to_string(k), v} end)
     key = attrs["key"] |> to_string()
     tenant = opts[:tenant]
-    action_opts = [actor: opts[:actor], tenant: tenant, authorize?: Keyword.get(opts, :authorize?, not is_nil(opts[:actor]))]
+
+    action_opts = [
+      actor: opts[:actor],
+      tenant: tenant,
+      authorize?: Keyword.get(opts, :authorize?, not is_nil(opts[:actor]))
+    ]
+
     fields = Enum.map(AshFeatureFlags.Resource.writable_fields(), &Atom.to_string/1)
     input = Map.take(attrs, fields)
 
@@ -106,7 +115,9 @@ defmodule AshFeatureFlags.Store.Ash do
           state.resource |> Ash.Changeset.for_create(:create, input, action_opts) |> Ash.create()
 
         {:ok, record} ->
-          record |> Ash.Changeset.for_update(:update, Map.delete(input, "key"), action_opts) |> Ash.update()
+          record
+          |> Ash.Changeset.for_update(:update, Map.delete(input, "key"), action_opts)
+          |> Ash.update()
 
         {:error, error} ->
           {:error, error}
@@ -120,16 +131,25 @@ defmodule AshFeatureFlags.Store.Ash do
 
   @impl true
   def delete_flag(state, key, opts) do
-    action_opts = [actor: opts[:actor], tenant: opts[:tenant], authorize?: Keyword.get(opts, :authorize?, not is_nil(opts[:actor]))]
+    action_opts = [
+      actor: opts[:actor],
+      tenant: opts[:tenant],
+      authorize?: Keyword.get(opts, :authorize?, not is_nil(opts[:actor]))
+    ]
 
     state.resource
     |> Ash.Query.for_read(state.read_action, %{}, action_opts)
     |> Ash.Query.filter(key == ^key)
     |> Ash.read_one()
     |> case do
-      {:ok, nil} -> {:error, :not_found}
-      {:ok, record} -> record |> Ash.Changeset.for_destroy(:destroy, %{}, action_opts) |> Ash.destroy()
-      {:error, error} -> {:error, error}
+      {:ok, nil} ->
+        {:error, :not_found}
+
+      {:ok, record} ->
+        record |> Ash.Changeset.for_destroy(:destroy, %{}, action_opts) |> Ash.destroy()
+
+      {:error, error} ->
+        {:error, error}
     end
   end
 

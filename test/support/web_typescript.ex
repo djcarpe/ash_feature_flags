@@ -10,7 +10,7 @@ defmodule AshFeatureFlags.Test.WebTsFlag do
   require AshFeatureFlags.TypeScript
 
   typescript do
-    type_name "FeatureFlag"
+    type_name("FeatureFlag")
   end
 
   actions do
@@ -56,5 +56,4 @@ defmodule AshFeatureFlags.Test.WebTsManifest do
     otp_app: :ash_feature_flags,
     domains: [AshFeatureFlags.Test.WebTsDomain],
     typed_channels: [AshFeatureFlags.Test.WebTsChannel]
-
 end

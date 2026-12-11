@@ -33,6 +33,7 @@ if Code.ensure_loaded?(Absinthe) do
           field(:rule_id, :string)
           @desc "The flag version the value comes from."
           field(:version, :integer)
+
           @desc "FLAG_NOT_FOUND, TYPE_MISMATCH, PROVIDER_ERROR or GENERAL when the flag could not be evaluated."
           field(:error, :string)
           field(:error_message, :string)
@@ -53,6 +54,7 @@ if Code.ensure_loaded?(Absinthe) do
           field(:type, non_null(:feature_flag_event_type))
           @desc "The changed flag; null for REFRESHED."
           field(:key, :string)
+
           @desc "The flag's new version; events with a lower version than one you have seen are stale."
           field(:version, :integer)
           @desc "When the change happened (ISO-8601)."
@@ -62,6 +64,7 @@ if Code.ensure_loaded?(Absinthe) do
         @desc "A change to feature flags with the affected flags already evaluated for the subscriber."
         object :feature_flag_reevaluation do
           field(:event, non_null(:feature_flag_event))
+
           @desc "The changed flag (every subscribed flag for REFRESHED) evaluated for the subscriber."
           field(:evaluations, non_null(list_of(non_null(:feature_flag_evaluation))))
         end
@@ -83,6 +86,7 @@ if Code.ensure_loaded?(Absinthe) do
           @desc "One feature flag evaluated for the caller."
           field :feature_flag, non_null(:feature_flag_evaluation) do
             arg(:key, non_null(:string))
+
             @desc "Evaluation attributes as a JSON-encoded object; `targetingKey` sets the bucketing key."
             arg(:context, :json)
 
@@ -110,6 +114,7 @@ if Code.ensure_loaded?(Absinthe) do
           @desc "Change events with the affected flags re-evaluated for the subscriber's actor and context."
           field :feature_flag_changed, non_null(:feature_flag_reevaluation) do
             arg(:keys, list_of(non_null(:string)))
+
             @desc "Evaluation attributes as a JSON-encoded object; `targetingKey` sets the bucketing key."
             arg(:context, :json)
 

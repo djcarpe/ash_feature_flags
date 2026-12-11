@@ -44,12 +44,21 @@ defmodule AshFeatureFlags.Plug.Support do
         "Cross-origin access: `false` (no CORS headers), `true` (any origin, without credentials), " <>
           "a list of allowed origins, or a 1-arity function receiving the origin."
     ],
-    heartbeat: [type: :pos_integer, default: 15_000, doc: "SSE: milliseconds between heartbeat comments."],
-    retry: [type: :pos_integer, default: 3_000, doc: "SSE: the `retry:` reconnection delay sent to the client."],
+    heartbeat: [
+      type: :pos_integer,
+      default: 15_000,
+      doc: "SSE: milliseconds between heartbeat comments."
+    ],
+    retry: [
+      type: :pos_integer,
+      default: 3_000,
+      doc: "SSE: the `retry:` reconnection delay sent to the client."
+    ],
     max_duration: [
       type: {:or, [:pos_integer, {:in, [:infinity]}]},
       default: :infinity,
-      doc: "SSE: close the stream after this many milliseconds (clients reconnect and get a fresh snapshot)."
+      doc:
+        "SSE: close the stream after this many milliseconds (clients reconnect and get a fresh snapshot)."
     ],
     require_targeting_key: [
       type: :boolean,
@@ -68,7 +77,11 @@ defmodule AshFeatureFlags.Plug.Support do
       default: "private, no-cache",
       doc: "The `Cache-Control` header of snapshot and OFREP responses."
     ],
-    max_body_length: [type: :pos_integer, default: 64_000, doc: "Largest accepted request body, in bytes."]
+    max_body_length: [
+      type: :pos_integer,
+      default: 64_000,
+      doc: "Largest accepted request body, in bytes."
+    ]
   ]
 
   @moduledoc """
@@ -183,19 +196,33 @@ defmodule AshFeatureFlags.Plug.Support do
 
   defp merge_context(ctx, kw) do
     Enum.reduce(kw, ctx, fn
-      {:attributes, attrs}, acc -> %{acc | attributes: Map.merge(acc.attributes, stringify(attrs))}
-      {:targeting_key, key}, acc -> %{acc | targeting_key: key && to_string(key)}
-      {:actor, actor}, acc -> %{acc | actor: actor}
-      {:tenant, tenant}, acc -> %{acc | tenant: tenant}
-      _, acc -> acc
+      {:attributes, attrs}, acc ->
+        %{acc | attributes: Map.merge(acc.attributes, stringify(attrs))}
+
+      {:targeting_key, key}, acc ->
+        %{acc | targeting_key: key && to_string(key)}
+
+      {:actor, actor}, acc ->
+        %{acc | actor: actor}
+
+      {:tenant, tenant}, acc ->
+        %{acc | tenant: tenant}
+
+      _, acc ->
+        acc
     end)
   end
 
   @doc "Resolves an actor or tenant `t:resolver/0` against a conn or socket."
   @spec resolve(resolver(), term(), :actor | :tenant) :: term()
   def resolve(nil, _source, _what), do: nil
-  def resolve(:default, source, :actor), do: ash_private(source, :actor) || assign(source, :current_user)
-  def resolve(:default, source, :tenant), do: ash_private(source, :tenant) || assign(source, :tenant)
+
+  def resolve(:default, source, :actor),
+    do: ash_private(source, :actor) || assign(source, :current_user)
+
+  def resolve(:default, source, :tenant),
+    do: ash_private(source, :tenant) || assign(source, :tenant)
+
   def resolve(fun, source, _what) when is_function(fun, 1), do: fun.(source)
   def resolve({m, f, a}, source, _what), do: apply(m, f, [source | a])
   def resolve(name, source, _what) when is_atom(name), do: assign(source, name)
@@ -298,7 +325,9 @@ defmodule AshFeatureFlags.Plug.Support do
   """
   @spec snapshot(map(), Context.t(), [String.t()] | nil) :: %{flags: map(), etag: String.t()}
   def snapshot(opts, ctx, keys \\ nil) do
-    flags = opts |> evaluate_all(ctx, keys) |> Map.new(fn {key, e} -> {key, evaluation_json(e)} end)
+    flags =
+      opts |> evaluate_all(ctx, keys) |> Map.new(fn {key, e} -> {key, evaluation_json(e)} end)
+
     %{flags: flags, etag: etag(flags)}
   end
 
@@ -389,7 +418,9 @@ defmodule AshFeatureFlags.Plug.Support do
   @spec changed_keys([AshFeatureFlags.Event.t()], term()) :: :all | [String.t()]
   def changed_keys(events, tenant) do
     events
-    |> Enum.filter(fn event -> is_nil(event.tenant) or is_nil(tenant) or to_string(event.tenant) == to_string(tenant) end)
+    |> Enum.filter(fn event ->
+      is_nil(event.tenant) or is_nil(tenant) or to_string(event.tenant) == to_string(tenant)
+    end)
     |> Enum.reduce_while([], fn
       %{type: :refreshed}, _ -> {:halt, :all}
       %{key: nil}, _ -> {:halt, :all}
@@ -405,7 +436,9 @@ defmodule AshFeatureFlags.Plug.Support do
   @spec parse_keys(term()) :: [String.t()] | nil
   def parse_keys(nil), do: nil
   def parse_keys(""), do: nil
-  def parse_keys(keys) when is_list(keys), do: keys |> Enum.map(&to_string/1) |> Enum.reject(&(&1 == ""))
+
+  def parse_keys(keys) when is_list(keys),
+    do: keys |> Enum.map(&to_string/1) |> Enum.reject(&(&1 == ""))
 
   def parse_keys(keys) when is_binary(keys),
     do: keys |> String.split(",") |> Enum.map(&String.trim/1) |> Enum.reject(&(&1 == ""))

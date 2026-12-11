@@ -44,7 +44,10 @@ if Code.ensure_loaded?(Absinthe) do
     def instance(nil, context) do
       configured =
         Map.get(context || %{}, :ash_feature_flags_instance) ||
-          Keyword.get(Application.get_env(:ash_feature_flags, AshFeatureFlags.GraphQL, []), :instance)
+          Keyword.get(
+            Application.get_env(:ash_feature_flags, AshFeatureFlags.GraphQL, []),
+            :instance
+          )
 
       case configured do
         nil ->
@@ -58,12 +61,16 @@ if Code.ensure_loaded?(Absinthe) do
     end
 
     def instance(instance, _context) when is_atom(instance) do
-      if Instance.runtime(instance), do: {:ok, instance}, else: {:error, "#{inspect(instance)} is not started"}
+      if Instance.runtime(instance),
+        do: {:ok, instance},
+        else: {:error, "#{inspect(instance)} is not started"}
     end
 
     @doc "The actor of an Absinthe context (`:actor`, then `:current_user`)."
     @spec actor(map()) :: term()
-    def actor(context) when is_map(context), do: Map.get(context, :actor) || Map.get(context, :current_user)
+    def actor(context) when is_map(context),
+      do: Map.get(context, :actor) || Map.get(context, :current_user)
+
     def actor(_), do: nil
 
     @doc "The tenant of an Absinthe context (`:tenant`)."
@@ -78,15 +85,21 @@ if Code.ensure_loaded?(Absinthe) do
     """
     @spec evaluation_context(term(), map()) :: {:ok, Context.t()} | {:error, String.t()}
     def evaluation_context(client, absinthe_context) when is_nil(client) or is_map(client) do
-      {:ok, Context.from_client(client, actor: actor(absinthe_context), tenant: tenant(absinthe_context))}
+      {:ok,
+       Context.from_client(client,
+         actor: actor(absinthe_context),
+         tenant: tenant(absinthe_context)
+       )}
     end
 
-    def evaluation_context(_client, _absinthe_context), do: {:error, "context must be a JSON object"}
+    def evaluation_context(_client, _absinthe_context),
+      do: {:error, "context must be a JSON object"}
 
     # -- queries -------------------------------------------------------------------
 
     @doc "Resolves `featureFlags(context:, keys:)`: every flag (or the given keys) evaluated for the caller."
-    @spec feature_flags(module() | nil, map(), resolution()) :: {:ok, [map()]} | {:error, String.t()}
+    @spec feature_flags(module() | nil, map(), resolution()) ::
+            {:ok, [map()]} | {:error, String.t()}
     def feature_flags(bound, args, %{context: absinthe_context}) do
       with {:ok, instance} <- instance(bound, absinthe_context),
            {:ok, ctx} <- evaluation_context(args[:context], absinthe_context) do
@@ -100,7 +113,10 @@ if Code.ensure_loaded?(Absinthe) do
             keys ->
               keys
               |> Enum.uniq()
-              |> Enum.map(&(Map.get(all, &1) || Evaluation.error(&1, :flag_not_found, "flag #{&1} not found")))
+              |> Enum.map(
+                &(Map.get(all, &1) ||
+                    Evaluation.error(&1, :flag_not_found, "flag #{&1} not found"))
+              )
           end
 
         {:ok, Enum.map(evaluations, &EvaluationResult.from_evaluation/1)}
@@ -151,7 +167,8 @@ if Code.ensure_loaded?(Absinthe) do
     end
 
     @doc "Resolves a `featureFlagChanged` push: the event plus the affected flags evaluated for the subscriber."
-    @spec changed(module() | nil, term(), map(), resolution()) :: {:ok, map()} | {:error, String.t()}
+    @spec changed(module() | nil, term(), map(), resolution()) ::
+            {:ok, map()} | {:error, String.t()}
     def changed(bound, root, args, %{context: absinthe_context}) do
       with {:ok, instance} <- instance(bound, absinthe_context),
            {:ok, ctx} <- evaluation_context(args[:context], absinthe_context) do
@@ -216,8 +233,13 @@ if Code.ensure_loaded?(Absinthe) do
       all = Instance.evaluate_all(instance, ctx)
 
       case keys do
-        nil -> all |> Map.values() |> Enum.sort_by(& &1.key)
-        keys -> keys |> Enum.uniq() |> Enum.map(&(Map.get(all, &1) || Instance.evaluate(instance, &1, ctx)))
+        nil ->
+          all |> Map.values() |> Enum.sort_by(& &1.key)
+
+        keys ->
+          keys
+          |> Enum.uniq()
+          |> Enum.map(&(Map.get(all, &1) || Instance.evaluate(instance, &1, ctx)))
       end
     end
 
@@ -228,7 +250,8 @@ if Code.ensure_loaded?(Absinthe) do
     defp reevaluate(%Event{key: key, flag: %Flag{} = flag}, instance, ctx, _keys) do
       rt = Instance.runtime!(instance)
 
-      if :remote_evaluation in rt.capabilities or AshFeatureFlags.Testing.lookup(instance, key) != :none do
+      if :remote_evaluation in rt.capabilities or
+           AshFeatureFlags.Testing.lookup(instance, key) != :none do
         [Instance.evaluate(instance, key, ctx)]
       else
         [Evaluator.evaluate(flag, Instance.context(rt, ctx))]
@@ -274,7 +297,8 @@ if Code.ensure_loaded?(Absinthe) do
     def event_topics(%Event{instance: instance, key: key, tenant: tenant}) when is_binary(key),
       do: [topic(instance, tenant, "*"), topic(instance, tenant, "key:" <> key)]
 
-    def event_topics(%Event{instance: instance, tenant: tenant}), do: [topic(instance, tenant, "*")]
+    def event_topics(%Event{instance: instance, tenant: tenant}),
+      do: [topic(instance, tenant, "*")]
 
     @doc "The subscription fields (and topics) `AshFeatureFlags.Propagation.Absinthe` publishes an event to."
     @spec subscribed_fields(Event.t()) :: keyword()
@@ -283,7 +307,9 @@ if Code.ensure_loaded?(Absinthe) do
       [feature_flag_events: topics, feature_flag_changed: topics]
     end
 
-    defp topic(instance, tenant, suffix), do: "#{inspect(instance)}|t:#{tenant_id(tenant)}|#{suffix}"
+    defp topic(instance, tenant, suffix),
+      do: "#{inspect(instance)}|t:#{tenant_id(tenant)}|#{suffix}"
+
     defp global_refresh_topic(instance), do: "#{inspect(instance)}|refresh"
 
     defp tenant_id(nil), do: ""

@@ -14,17 +14,25 @@ defmodule AshFeatureFlags.Web.TypeScriptClientTest do
     {:ok, node_bin: node_bin, env: [{"PATH", node_bin <> ":" <> System.get_env("PATH", "")}]}
   end
 
-  test "tsc --strict --noEmit passes for the client and the React bindings", %{node_bin: bin, env: env} do
+  test "tsc --strict --noEmit passes for the client and the React bindings", %{
+    node_bin: bin,
+    env: env
+  } do
     {output, status} = cmd(Path.join(bin, "tsc"), ["-p", @tsconfig, "--strict", "--noEmit"], env)
     assert status == 0, output
   end
 
   @tag :tmp_dir
-  test "the committed .js and .d.ts are the compiler output of the .ts sources", %{node_bin: bin, env: env, tmp_dir: tmp} do
+  test "the committed .js and .d.ts are the compiler output of the .ts sources", %{
+    node_bin: bin,
+    env: env,
+    tmp_dir: tmp
+  } do
     {output, status} = cmd(Path.join(bin, "tsc"), ["-p", @tsconfig, "--outDir", tmp], env)
     assert status == 0, output
 
-    for file <- ~w(ash_feature_flags.js ash_feature_flags.d.ts ash_feature_flags_react.js ash_feature_flags_react.d.ts) do
+    for file <-
+          ~w(ash_feature_flags.js ash_feature_flags.d.ts ash_feature_flags_react.js ash_feature_flags_react.d.ts) do
       assert File.read!(Path.join(tmp, file)) == File.read!(Path.join(@static, file)),
              "priv/static/#{file} is stale; rebuild with `tsc -p test/js/tsconfig.json`"
     end
@@ -36,9 +44,16 @@ defmodule AshFeatureFlags.Web.TypeScriptClientTest do
     url = WebServer.start()
 
     vectors =
-      for salt <- ["theme", "checkout", "ünïcode"], value <- ["user-1", "user-2", "", "42", "a.b"] do
+      for salt <- ["theme", "checkout", "ünïcode"],
+          value <- ["user-1", "user-2", "", "42", "a.b"] do
         bucket = AshFeatureFlags.Bucketing.bucket(salt, value)
-        variant = AshFeatureFlags.Bucketing.pick(%{"control" => 33.333, "treatment" => 33.333, "zz" => 33.334}, bucket)
+
+        variant =
+          AshFeatureFlags.Bucketing.pick(
+            %{"control" => 33.333, "treatment" => 33.333, "zz" => 33.334},
+            bucket
+          )
+
         [salt, value, bucket, variant]
       end
 
@@ -53,7 +68,11 @@ defmodule AshFeatureFlags.Web.TypeScriptClientTest do
         ]
 
     {output, status} =
-      cmd(Path.join(bin, "node"), ["--test", "--test-concurrency=1", Path.join(@root, "test/js/client.test.mjs")], env)
+      cmd(
+        Path.join(bin, "node"),
+        ["--test", "--test-concurrency=1", Path.join(@root, "test/js/client.test.mjs")],
+        env
+      )
 
     if System.get_env("SHOW_NODE_OUTPUT"), do: IO.puts(output)
     assert status == 0, output

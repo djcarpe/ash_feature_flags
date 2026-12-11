@@ -79,8 +79,16 @@ defmodule AshFeatureFlags.AuditResource.Transformer do
     |> Builder.add_new_attribute(:actor_type, :string, public?: true)
     |> Builder.add_new_create_timestamp(:inserted_at, public?: true)
     |> Builder.add_new_action(:read, :read,
-      primary?: not Enum.any?(Ash.Resource.Info.actions(dsl), &(&1.type == :read and &1.primary?)),
-      pagination: Builder.build_pagination(keyset?: true, offset?: true, required?: false, countable: true, default_limit: 50)
+      primary?:
+        not Enum.any?(Ash.Resource.Info.actions(dsl), &(&1.type == :read and &1.primary?)),
+      pagination:
+        Builder.build_pagination(
+          keyset?: true,
+          offset?: true,
+          required?: false,
+          countable: true,
+          default_limit: 50
+        )
     )
     |> Builder.add_new_action(:create, :record, accept: @fields)
   end

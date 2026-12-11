@@ -59,10 +59,17 @@ if Code.ensure_loaded?(Plug.Conn) do
     @spec call(Plug.Conn.t(), map()) :: Plug.Conn.t()
     def call(%Plug.Conn{path_info: path} = conn, %{endpoints: endpoints} = opts) do
       case path do
-        p when p in [[], ["snapshot"]] and endpoints.snapshot -> Snapshot.call(conn, opts)
-        ["sse"] when endpoints.sse -> SSE.call(conn, opts)
-        ["ofrep", "v1", "evaluate", "flags" | rest] when endpoints.ofrep and length(rest) <= 1 -> OFREP.call(conn, opts)
-        _ -> conn |> HTTP.cors(opts) |> HTTP.json(404, %{"errorDetails" => "not found"})
+        p when p in [[], ["snapshot"]] and endpoints.snapshot ->
+          Snapshot.call(conn, opts)
+
+        ["sse"] when endpoints.sse ->
+          SSE.call(conn, opts)
+
+        ["ofrep", "v1", "evaluate", "flags" | rest] when endpoints.ofrep and length(rest) <= 1 ->
+          OFREP.call(conn, opts)
+
+        _ ->
+          conn |> HTTP.cors(opts) |> HTTP.json(404, %{"errorDetails" => "not found"})
       end
     end
   end

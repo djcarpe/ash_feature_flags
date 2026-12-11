@@ -26,7 +26,12 @@ if Code.ensure_loaded?(Plug.Conn) do
               conn
               |> put_resp_header("access-control-allow-origin", allow)
               |> put_resp_header("access-control-expose-headers", @expose_headers)
-              |> then(&if(credentials?, do: put_resp_header(&1, "access-control-allow-credentials", "true"), else: &1))
+              |> then(
+                &if(credentials?,
+                  do: put_resp_header(&1, "access-control-allow-credentials", "true"),
+                  else: &1
+                )
+              )
               |> then(&if(allow == "*", do: &1, else: vary(&1, "origin")))
           end
 
@@ -41,8 +46,12 @@ if Code.ensure_loaded?(Plug.Conn) do
     defp allowed_origin(origins, origin) when is_list(origins),
       do: if(origin in origins, do: {origin, true})
 
-    defp allowed_origin(fun, origin) when is_function(fun, 1), do: if(fun.(origin) == true, do: {origin, true})
-    defp allowed_origin({m, f, a}, origin), do: if(apply(m, f, [origin | a]) == true, do: {origin, true})
+    defp allowed_origin(fun, origin) when is_function(fun, 1),
+      do: if(fun.(origin) == true, do: {origin, true})
+
+    defp allowed_origin({m, f, a}, origin),
+      do: if(apply(m, f, [origin | a]) == true, do: {origin, true})
+
     defp allowed_origin(_, _), do: nil
 
     defp vary(conn, value) do

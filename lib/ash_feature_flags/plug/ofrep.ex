@@ -66,14 +66,16 @@ if Code.ensure_loaded?(Plug.Conn) do
 
     @impl Plug
     @spec call(Plug.Conn.t(), map()) :: Plug.Conn.t()
-    def call(%Plug.Conn{path_info: ["ofrep", "v1", "evaluate", "flags"]} = conn, opts), do: route(conn, opts, :bulk)
+    def call(%Plug.Conn{path_info: ["ofrep", "v1", "evaluate", "flags"]} = conn, opts),
+      do: route(conn, opts, :bulk)
 
     def call(%Plug.Conn{path_info: ["ofrep", "v1", "evaluate", "flags", key]} = conn, opts),
       do: route(conn, opts, {:single, key})
 
     def call(conn, _opts), do: conn
 
-    defp route(%Plug.Conn{method: "OPTIONS"} = conn, opts, _), do: HTTP.preflight(conn, opts, "POST, OPTIONS")
+    defp route(%Plug.Conn{method: "OPTIONS"} = conn, opts, _),
+      do: HTTP.preflight(conn, opts, "POST, OPTIONS")
 
     defp route(%Plug.Conn{method: "POST"} = conn, opts, what) do
       conn = conn |> HTTP.cors(opts) |> put_resp_header("cache-control", opts.cache_control)
@@ -102,14 +104,20 @@ if Code.ensure_loaded?(Plug.Conn) do
           :bulk -> bulk(conn, opts, ctx)
         end
       else
-        {:error, :parse_error, conn} -> failure(conn, key, "PARSE_ERROR", "the request body is not a JSON object")
-        {:error, code, details} -> failure(conn, key, code, details)
+        {:error, :parse_error, conn} ->
+          failure(conn, key, "PARSE_ERROR", "the request body is not a JSON object")
+
+        {:error, code, details} ->
+          failure(conn, key, code, details)
       end
     end
 
     defp request_context(%{"context" => %{} = context}), do: {:ok, context}
     defp request_context(%{"context" => nil}), do: {:ok, %{}}
-    defp request_context(%{"context" => _}), do: {:error, "INVALID_CONTEXT", "context must be a JSON object"}
+
+    defp request_context(%{"context" => _}),
+      do: {:error, "INVALID_CONTEXT", "context must be a JSON object"}
+
     defp request_context(%{}), do: {:ok, %{}}
 
     defp check_targeting_key(%{targeting_key: nil}, %{require_targeting_key: true}),
@@ -131,7 +139,11 @@ if Code.ensure_loaded?(Plug.Conn) do
           HTTP.json(conn, 200, success(e))
 
         %Evaluation{error: :flag_not_found} = e ->
-          HTTP.json(conn, 404, %{"key" => key, "errorCode" => "FLAG_NOT_FOUND", "errorDetails" => details(e)})
+          HTTP.json(conn, 404, %{
+            "key" => key,
+            "errorCode" => "FLAG_NOT_FOUND",
+            "errorDetails" => details(e)
+          })
 
         %Evaluation{error: :provider_error} = e ->
           HTTP.json(conn, 500, %{"errorDetails" => details(e)})
@@ -234,7 +246,9 @@ if Code.ensure_loaded?(Plug.Conn) do
     defp error_code(:provider_error), do: "GENERAL"
     defp error_code(_), do: "GENERAL"
 
-    defp details(%Evaluation{error_message: nil, error: error}), do: Support.error_code(error || :general)
+    defp details(%Evaluation{error_message: nil, error: error}),
+      do: Support.error_code(error || :general)
+
     defp details(%Evaluation{error_message: message}), do: message
 
     defp metadata(%Evaluation{} = e) do

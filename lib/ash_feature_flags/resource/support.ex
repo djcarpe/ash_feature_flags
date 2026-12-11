@@ -13,7 +13,10 @@ defmodule AshFeatureFlags.Resource.Changes.Definition do
   end
 
   defp normalize(changeset) do
-    current = if changeset.action_type == :create, do: %{}, else: Flag.from_record(changeset.data) |> Flag.to_map()
+    current =
+      if changeset.action_type == :create,
+        do: %{},
+        else: Flag.from_record(changeset.data) |> Flag.to_map()
 
     changed =
       AshFeatureFlags.Resource.writable_fields()
@@ -103,11 +106,17 @@ defmodule AshFeatureFlags.Resource.Changes.Audit do
   def atomic(changeset, opts, context), do: {:ok, change(changeset, opts, context)}
 
   defp snapshot(record) do
-    record |> AshFeatureFlags.Flag.from_record() |> AshFeatureFlags.Flag.to_map() |> Map.drop(["source", "updated_at"])
+    record
+    |> AshFeatureFlags.Flag.from_record()
+    |> AshFeatureFlags.Flag.to_map()
+    |> Map.drop(["source", "updated_at"])
   end
 
   defp actor_id(nil, _), do: nil
-  defp actor_id(actor, field) when is_map(actor), do: actor |> Map.get(field) |> then(&(&1 && to_string(&1)))
+
+  defp actor_id(actor, field) when is_map(actor),
+    do: actor |> Map.get(field) |> then(&(&1 && to_string(&1)))
+
   defp actor_id(_, _), do: nil
 
   defp actor_type(%{__struct__: mod}), do: inspect(mod)
@@ -140,7 +149,10 @@ defmodule AshFeatureFlags.Resource.Calculations.Evaluate do
       )
 
     Enum.map(records, fn record ->
-      record |> Flag.from_record() |> Evaluator.evaluate(ctx) |> Types.EvaluationResult.from_evaluation()
+      record
+      |> Flag.from_record()
+      |> Evaluator.evaluate(ctx)
+      |> Types.EvaluationResult.from_evaluation()
     end)
   end
 end
@@ -159,7 +171,12 @@ defmodule AshFeatureFlags.Resource.Calculations.ChangePayload do
 
   @doc false
   def payload(record),
-    do: %{key: record.key, version: record.version, enabled: record.enabled, archived: record.archived}
+    do: %{
+      key: record.key,
+      version: record.version,
+      enabled: record.enabled,
+      archived: record.archived
+    }
 end
 
 defmodule AshFeatureFlags.Resource.Actions.Evaluate do
@@ -227,7 +244,10 @@ defmodule AshFeatureFlags.Resource.Actions.Support do
   end
 
   def context(input, context) do
-    Context.from_client(input.arguments[:context] || %{}, actor: context.actor, tenant: context.tenant)
+    Context.from_client(input.arguments[:context] || %{},
+      actor: context.actor,
+      tenant: context.tenant
+    )
   end
 
   def evaluate_direct(input, key, ctx, context) do
@@ -235,9 +255,14 @@ defmodule AshFeatureFlags.Resource.Actions.Support do
     |> Ash.Query.for_read(:by_key, %{key: key}, opts(input, context))
     |> Ash.read_one()
     |> case do
-      {:ok, nil} -> Evaluation.error(key, :flag_not_found, "flag #{key} not found")
-      {:ok, record} -> record |> Flag.from_record() |> Evaluator.evaluate(ctx)
-      {:error, error} -> Evaluation.error(key, :general, Exception.message(Ash.Error.to_error_class(error)))
+      {:ok, nil} ->
+        Evaluation.error(key, :flag_not_found, "flag #{key} not found")
+
+      {:ok, record} ->
+        record |> Flag.from_record() |> Evaluator.evaluate(ctx)
+
+      {:error, error} ->
+        Evaluation.error(key, :general, Exception.message(Ash.Error.to_error_class(error)))
     end
   end
 
@@ -290,7 +315,11 @@ defmodule AshFeatureFlags.Resource.Notifier do
 
       for instance <- AshFeatureFlags.Resource.instances(resource), Instance.runtime(instance) do
         tenant = Map.get(data, :__metadata__, %{}) |> Map.get(:tenant)
-        Instance.publish(instance, Event.new(instance, type, key: data.key, version: version, flag: flag, tenant: tenant))
+
+        Instance.publish(
+          instance,
+          Event.new(instance, type, key: data.key, version: version, flag: flag, tenant: tenant)
+        )
       end
     end
 

@@ -70,7 +70,8 @@ if Code.ensure_loaded?(Plug.Conn) do
 
     @impl Plug
     @spec call(Plug.Conn.t(), map()) :: Plug.Conn.t()
-    def call(%Plug.Conn{method: "OPTIONS"} = conn, opts), do: HTTP.preflight(conn, opts, "GET, OPTIONS")
+    def call(%Plug.Conn{method: "OPTIONS"} = conn, opts),
+      do: HTTP.preflight(conn, opts, "GET, OPTIONS")
 
     def call(%Plug.Conn{method: "GET"} = conn, opts) do
       conn = HTTP.cors(conn, opts)
@@ -83,7 +84,10 @@ if Code.ensure_loaded?(Plug.Conn) do
           conn
 
         {:error, :parse_error} ->
-          HTTP.json(conn, 400, %{"errorCode" => "PARSE_ERROR", "errorDetails" => "context must be a JSON object"})
+          HTTP.json(conn, 400, %{
+            "errorCode" => "PARSE_ERROR",
+            "errorDetails" => "context must be a JSON object"
+          })
       end
     end
 
@@ -138,7 +142,10 @@ if Code.ensure_loaded?(Plug.Conn) do
         end
       rescue
         error ->
-          Logger.warning("[ash_feature_flags] SSE stream of #{inspect(instance)} failed: #{Exception.message(error)}")
+          Logger.warning(
+            "[ash_feature_flags] SSE stream of #{inspect(instance)} failed: #{Exception.message(error)}"
+          )
+
           conn
       after
         Subscribers.unsubscribe(instance)
@@ -229,7 +236,13 @@ if Code.ensure_loaded?(Plug.Conn) do
     defp changes(%{format: :ofrep} = state, events) do
       last = List.last(events)
       etag = last.id
-      data = %{"type" => "refetchEvaluation", "etag" => etag, "lastModified" => DateTime.to_unix(last.at || DateTime.utc_now())}
+
+      data = %{
+        "type" => "refetchEvaluation",
+        "etag" => etag,
+        "lastModified" => DateTime.to_unix(last.at || DateTime.utc_now())
+      }
+
       {["id: ", etag, "\ndata: ", Jason.encode_to_iodata!(data), "\n\n"], state}
     end
 
@@ -254,7 +267,15 @@ if Code.ensure_loaded?(Plug.Conn) do
     end
 
     defp event(name, etag, data) do
-      ["event: ", name, "\nid: ", Support.unquote_etag(etag), "\ndata: ", Jason.encode_to_iodata!(data), "\n\n"]
+      [
+        "event: ",
+        name,
+        "\nid: ",
+        Support.unquote_etag(etag),
+        "\ndata: ",
+        Jason.encode_to_iodata!(data),
+        "\n\n"
+      ]
     end
   end
 end

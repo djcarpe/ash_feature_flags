@@ -109,8 +109,23 @@ defmodule AshFeatureFlags.Flag do
   """
   @spec from_record(map()) :: t()
   def from_record(record) do
-    fields = [:key, :description, :enabled, :kind, :variants, :default_variant, :off_variant, :rollout,
-              :rules, :salt, :tags, :archived, :version, :metadata, :updated_at]
+    fields = [
+      :key,
+      :description,
+      :enabled,
+      :kind,
+      :variants,
+      :default_variant,
+      :off_variant,
+      :rollout,
+      :rules,
+      :salt,
+      :tags,
+      :archived,
+      :version,
+      :metadata,
+      :updated_at
+    ]
 
     attrs =
       Enum.reduce(fields, %{source: :ash}, fn field, acc ->
@@ -187,7 +202,9 @@ defmodule AshFeatureFlags.Flag do
       |> check(variant?(flag, flag.default_variant),
         default_variant: "must be one of the flag's variants"
       )
-      |> check(variant?(flag, flag.off_variant), off_variant: "must be one of the flag's variants")
+      |> check(variant?(flag, flag.off_variant),
+        off_variant: "must be one of the flag's variants"
+      )
       |> check_values(flag)
       |> check_weights(:rollout, flag.rollout, flag)
       |> check_rules(flag)
@@ -224,7 +241,8 @@ defmodule AshFeatureFlags.Flag do
   defp canonical(list) when is_list(list), do: Enum.map(list, &canonical/1)
   defp canonical(other), do: other
 
-  defp variant?(flag, name), do: is_binary(name) and is_map(flag.variants) and Map.has_key?(flag.variants, name)
+  defp variant?(flag, name),
+    do: is_binary(name) and is_map(flag.variants) and Map.has_key?(flag.variants, name)
 
   defp check(errors, true, _error), do: errors
   defp check(errors, _false, [error]), do: [error | errors]
@@ -233,8 +251,14 @@ defmodule AshFeatureFlags.Flag do
     bad = for {name, value} <- variants, not value_matches_kind?(kind, value), do: name
 
     case bad do
-      [] -> errors
-      names -> [{:variants, "values of #{Enum.join(Enum.sort(names), ", ")} are not of kind #{kind}"} | errors]
+      [] ->
+        errors
+
+      names ->
+        [
+          {:variants, "values of #{Enum.join(Enum.sort(names), ", ")} are not of kind #{kind}"}
+          | errors
+        ]
     end
   end
 
@@ -255,7 +279,8 @@ defmodule AshFeatureFlags.Flag do
     end
   end
 
-  defp check_weights(errors, field, _, _), do: [{field, "must be a map of variant => weight"} | errors]
+  defp check_weights(errors, field, _, _),
+    do: [{field, "must be a map of variant => weight"} | errors]
 
   defp check_rules(errors, flag) do
     flag.rules
@@ -297,7 +322,10 @@ defmodule AshFeatureFlags.Flag do
   # Boolean flags use "on"/"off"; with custom names, the variant serving
   # true (default) or false (off) is used instead.
   defp default_for(_, _, variants) when not is_map(variants), do: nil
-  defp default_for(:default_variant, :boolean, variants), do: boolean_default(variants, "on", true)
+
+  defp default_for(:default_variant, :boolean, variants),
+    do: boolean_default(variants, "on", true)
+
   defp default_for(:off_variant, :boolean, variants), do: boolean_default(variants, "off", false)
   defp default_for(_, _, variants), do: variants |> Map.keys() |> Enum.sort() |> List.first()
 
@@ -340,6 +368,7 @@ defmodule AshFeatureFlags.Flag do
   defp to_kind(_), do: :json
 
   defp to_source(source) when is_atom(source), do: source
+
   defp to_source(source) when is_binary(source) do
     String.to_existing_atom(source)
   rescue

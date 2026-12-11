@@ -39,7 +39,10 @@ defmodule AshFeatureFlags.Cache.ETS do
   end
 
   @impl AshFeatureFlags.Cache
-  def children(state), do: [%{id: {__MODULE__, state.table}, start: {GenServer, :start_link, [__MODULE__.Owner, state]}}]
+  def children(state),
+    do: [
+      %{id: {__MODULE__, state.table}, start: {GenServer, :start_link, [__MODULE__.Owner, state]}}
+    ]
 
   @impl AshFeatureFlags.Cache
   def get(%{table: table}, key) do
@@ -88,7 +91,14 @@ defmodule AshFeatureFlags.Cache.ETS.Owner do
 
   @impl true
   def init(state) do
-    :ets.new(state.table, [:named_table, :public, :set, read_concurrency: true, write_concurrency: true])
+    :ets.new(state.table, [
+      :named_table,
+      :public,
+      :set,
+      read_concurrency: true,
+      write_concurrency: true
+    ])
+
     schedule(state)
     {:ok, state}
   end
@@ -97,7 +107,10 @@ defmodule AshFeatureFlags.Cache.ETS.Owner do
   def handle_info(:sweep, state) do
     now = System.monotonic_time(:millisecond)
     # entries are {key, value, expires_at}; :infinity is an atom and atoms sort after integers
-    :ets.select_delete(state.table, [{{:_, :_, :"$1"}, [{:is_integer, :"$1"}, {:"=<", :"$1", now}], [true]}])
+    :ets.select_delete(state.table, [
+      {{:_, :_, :"$1"}, [{:is_integer, :"$1"}, {:"=<", :"$1", now}], [true]}
+    ])
+
     schedule(state)
     {:noreply, state}
   end

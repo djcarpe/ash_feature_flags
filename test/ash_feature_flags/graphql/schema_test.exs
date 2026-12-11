@@ -7,7 +7,15 @@ defmodule AshFeatureFlags.GraphQL.SchemaTest do
   import AshFeatureFlags.Test.GraphQL.Helpers
 
   alias AshFeatureFlags.{Event, GraphQL.Resolvers}
-  alias AshFeatureFlags.Test.GraphQL.{AshSchema, ConfiguredSchema, Flag, Flags, MemoryFlags, PlainSchema}
+
+  alias AshFeatureFlags.Test.GraphQL.{
+    AshSchema,
+    ConfiguredSchema,
+    Flag,
+    Flags,
+    MemoryFlags,
+    PlainSchema
+  }
 
   defp run(document, schema, opts) do
     {:ok, result} = Absinthe.run(document, schema, opts)
@@ -17,15 +25,32 @@ defmodule AshFeatureFlags.GraphQL.SchemaTest do
   describe "plain Absinthe schema (memory store)" do
     setup do
       start_supervised!(MemoryFlags)
-      {:ok, _} = MemoryFlags.put_flag(%{key: "checkout", enabled: true, default_variant: "off", rules: [pro_rule()]})
-      {:ok, _} = MemoryFlags.put_flag(%{key: "theme", kind: :string, variants: %{"a" => "classic"}, default_variant: "a", enabled: true})
+
+      {:ok, _} =
+        MemoryFlags.put_flag(%{
+          key: "checkout",
+          enabled: true,
+          default_variant: "off",
+          rules: [pro_rule()]
+        })
+
+      {:ok, _} =
+        MemoryFlags.put_flag(%{
+          key: "theme",
+          kind: :string,
+          variants: %{"a" => "classic"},
+          default_variant: "a",
+          enabled: true
+        })
+
       :ok
     end
 
     test "featureFlags evaluates every flag for the actor" do
       query = "{ featureFlags { key value variant reason ruleId version error errorMessage } }"
 
-      assert %{data: %{"featureFlags" => [checkout, theme]}} = run(query, PlainSchema, context: %{actor: user("pro")})
+      assert %{data: %{"featureFlags" => [checkout, theme]}} =
+               run(query, PlainSchema, context: %{actor: user("pro")})
 
       assert checkout == %{
                "key" => "checkout",
@@ -44,7 +69,8 @@ defmodule AshFeatureFlags.GraphQL.SchemaTest do
       assert %{data: %{"featureFlags" => [%{"value" => true} | _]}} =
                run(query, PlainSchema, context: %{current_user: user("pro")})
 
-      assert %{data: %{"featureFlags" => [%{"value" => false} | _]}} = run(query, PlainSchema, context: %{})
+      assert %{data: %{"featureFlags" => [%{"value" => false} | _]}} =
+               run(query, PlainSchema, context: %{})
     end
 
     test "featureFlags takes keys and a JSON context" do
@@ -52,9 +78,13 @@ defmodule AshFeatureFlags.GraphQL.SchemaTest do
       query($context: Json, $keys: [String!]) { featureFlags(context: $context, keys: $keys) { key value error } }
       """
 
-      variables = %{"keys" => ["theme", "nope", "theme"], "context" => ~s({"targetingKey": "abc", "plan": "x"})}
+      variables = %{
+        "keys" => ["theme", "nope", "theme"],
+        "context" => ~s({"targetingKey": "abc", "plan": "x"})
+      }
 
-      assert %{data: %{"featureFlags" => evaluations}} = run(query, PlainSchema, variables: variables)
+      assert %{data: %{"featureFlags" => evaluations}} =
+               run(query, PlainSchema, variables: variables)
 
       assert evaluations == [
                %{"key" => "theme", "value" => "classic", "error" => nil},
@@ -66,14 +96,24 @@ defmodule AshFeatureFlags.GraphQL.SchemaTest do
 
       assert message =~ "JSON object"
 
-      assert %{errors: [%{message: message}]} = run(query, PlainSchema, variables: %{"context" => "not json"})
+      assert %{errors: [%{message: message}]} =
+               run(query, PlainSchema, variables: %{"context" => "not json"})
+
       assert message =~ "context"
     end
 
     test "featureFlag evaluates one flag" do
       query = ~s|{ featureFlag(key: "checkout") { key value reason } }|
 
-      assert %{data: %{"featureFlag" => %{"key" => "checkout", "value" => true, "reason" => "TARGETING_MATCH"}}} =
+      assert %{
+               data: %{
+                 "featureFlag" => %{
+                   "key" => "checkout",
+                   "value" => true,
+                   "reason" => "TARGETING_MATCH"
+                 }
+               }
+             } =
                run(query, PlainSchema, context: %{actor: user("pro")})
 
       assert %{data: %{"featureFlag" => %{"value" => nil, "reason" => "ERROR"}}} =
@@ -97,7 +137,14 @@ defmodule AshFeatureFlags.GraphQL.SchemaTest do
 
       # ash_graphql's subscription notifier needs a running Absinthe.Subscription
       AshFeatureFlags.Test.GraphQL.Case.start_web()
-      create_flag!(Flag, %{key: "checkout", enabled: true, default_variant: "off", rules: [pro_rule()]})
+
+      create_flag!(Flag, %{
+        key: "checkout",
+        enabled: true,
+        default_variant: "off",
+        rules: [pro_rule()]
+      })
+
       :ok
     end
 
@@ -105,11 +152,17 @@ defmodule AshFeatureFlags.GraphQL.SchemaTest do
       query = ~s|{ featureFlags { key value reason } featureFlag(key: "checkout") { value } }|
 
       assert %{data: data} = run(query, AshSchema, context: %{actor: user("pro")})
-      assert data["featureFlags"] == [%{"key" => "checkout", "value" => true, "reason" => "TARGETING_MATCH"}]
+
+      assert data["featureFlags"] == [
+               %{"key" => "checkout", "value" => true, "reason" => "TARGETING_MATCH"}
+             ]
+
       assert data["featureFlag"] == %{"value" => true}
 
       assert %{data: %{"featureFlag" => %{"value" => false}}} =
-               run(~s|{ featureFlag(key: "checkout") { value } }|, AshSchema, context: %{actor: user("free")})
+               run(~s|{ featureFlag(key: "checkout") { value } }|, AshSchema,
+                 context: %{actor: user("free")}
+               )
     end
   end
 
@@ -136,11 +189,15 @@ defmodule AshFeatureFlags.GraphQL.SchemaTest do
     end
 
     test "reports a missing instance" do
-      assert %{errors: [%{message: message}]} = run("{ featureFlags { key } }", ConfiguredSchema, [])
+      assert %{errors: [%{message: message}]} =
+               run("{ featureFlags { key } }", ConfiguredSchema, [])
+
       assert message =~ "no feature flag instance configured"
 
       assert %{errors: [%{message: message}]} =
-               run("{ featureFlags { key } }", ConfiguredSchema, context: %{ash_feature_flags_instance: Flags})
+               run("{ featureFlags { key } }", ConfiguredSchema,
+                 context: %{ash_feature_flags_instance: Flags}
+               )
 
       assert message =~ "is not started"
     end
@@ -166,28 +223,44 @@ defmodule AshFeatureFlags.GraphQL.SchemaTest do
       for {event, tenant, keys, expected} <- cases do
         subscriber = MapSet.new(Resolvers.subscriber_topics(Flags, tenant, keys))
         matches = event |> Resolvers.event_topics() |> Enum.count(&MapSet.member?(subscriber, &1))
-        assert matches == if(expected, do: 1, else: 0), "#{inspect({event.type, event.key, event.tenant, tenant, keys})}"
+
+        assert matches == if(expected, do: 1, else: 0),
+               "#{inspect({event.type, event.key, event.tenant, tenant, keys})}"
       end
     end
 
     test "publishes to both subscription fields" do
       event = Event.new(Flags, :created, key: "a")
       topics = Resolvers.event_topics(event)
-      assert Resolvers.subscribed_fields(event) == [feature_flag_events: topics, feature_flag_changed: topics]
+
+      assert Resolvers.subscribed_fields(event) == [
+               feature_flag_events: topics,
+               feature_flag_changed: topics
+             ]
     end
   end
 
   describe "Propagation.Absinthe" do
     test "skips events while Absinthe.Subscription is not running" do
-      assert :skipped = AshFeatureFlags.Propagation.Absinthe.publish(NotAnEndpoint, Event.new(Flags, :created, key: "a"))
+      assert :skipped =
+               AshFeatureFlags.Propagation.Absinthe.publish(
+                 NotAnEndpoint,
+                 Event.new(Flags, :created, key: "a")
+               )
     end
 
     test "validates its options" do
       assert_raise ArgumentError, ~r/:mode must be one of/, fn ->
-        AshFeatureFlags.Propagation.Absinthe.child_spec(instance: Flags, pubsub: X, mode: :sometimes)
+        AshFeatureFlags.Propagation.Absinthe.child_spec(
+          instance: Flags,
+          pubsub: X,
+          mode: :sometimes
+        )
       end
 
-      assert_raise KeyError, fn -> AshFeatureFlags.Propagation.Absinthe.child_spec(instance: Flags) end
+      assert_raise KeyError, fn ->
+        AshFeatureFlags.Propagation.Absinthe.child_spec(instance: Flags)
+      end
     end
   end
 end

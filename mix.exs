@@ -126,14 +126,28 @@ defmodule AshFeatureFlags.MixProject do
     [
       licenses: ["MIT"],
       links: %{"GitHub" => @source_url},
-      files: ~w(lib priv/static .formatter.exs mix.exs README.md CHANGELOG.md LICENSE documentation)
+      files:
+        ~w(lib priv/static .formatter.exs mix.exs README.md CHANGELOG.md LICENSE documentation)
     ]
   end
 
   defp docs do
     [
       main: "readme",
-      extras: ["README.md", "documentation/design.md"]
+      extras: [
+        "README.md",
+        "documentation/installation.md",
+        "documentation/frontend.md",
+        "documentation/graphql.md",
+        "documentation/json_api.md",
+        "documentation/dashboard.md",
+        "documentation/design.md",
+        "CHANGELOG.md"
+      ],
+      groups_for_extras: [
+        Guides: ~r/documentation\/(?!design)/,
+        Reference: ["documentation/design.md", "CHANGELOG.md"]
+      ]
     ]
   end
 end

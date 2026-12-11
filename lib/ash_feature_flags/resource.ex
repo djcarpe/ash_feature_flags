@@ -17,12 +17,14 @@ defmodule AshFeatureFlags.Resource do
       define_actions?: [
         type: :boolean,
         default: true,
-        doc: "Add the `read`, `by_key`, `create`, `update`, `enable`, `disable`, `archive`, `unarchive`, `destroy`, `evaluate` and `evaluate_all` actions."
+        doc:
+          "Add the `read`, `by_key`, `create`, `update`, `enable`, `disable`, `archive`, `unarchive`, `destroy`, `evaluate` and `evaluate_all` actions."
       ],
       key_max_length: [type: :pos_integer, default: 255, doc: "Maximum length of a flag key."],
       audit_resource: [
         type: :atom,
-        doc: "A resource using `AshFeatureFlags.AuditResource`; every write of a flag records an entry in the same transaction."
+        doc:
+          "A resource using `AshFeatureFlags.AuditResource`; every write of a flag records an entry in the same transaction."
       ],
       actor_id_field: [
         type: :atom,
@@ -94,7 +96,20 @@ defmodule AshFeatureFlags.Resource do
 
   @doc "The writable fields of a flag (what `create` accepts; `update` accepts all but `key`)."
   def writable_fields,
-    do: [:key, :description, :enabled, :kind, :variants, :default_variant, :off_variant, :rollout, :rules, :salt, :tags, :metadata]
+    do: [
+      :key,
+      :description,
+      :enabled,
+      :kind,
+      :variants,
+      :default_variant,
+      :off_variant,
+      :rollout,
+      :rules,
+      :salt,
+      :tags,
+      :metadata
+    ]
 
   @doc "The variants a flag gets when none are given: `%{\"on\" => true, \"off\" => false}`."
   @spec default_variants() :: map()
@@ -111,6 +126,7 @@ defmodule AshFeatureFlags.Resource.Info do
 
   @doc "Returns true if the resource uses the extension."
   def flag_resource?(resource) do
-    Spark.Dsl.is?(resource, Ash.Resource) and AshFeatureFlags.Resource in Spark.extensions(resource)
+    Spark.Dsl.is?(resource, Ash.Resource) and
+      AshFeatureFlags.Resource in Spark.extensions(resource)
   end
 end

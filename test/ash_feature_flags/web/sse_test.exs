@@ -34,7 +34,10 @@ defmodule AshFeatureFlags.Web.SSETest do
     {:ok, _} = WebFlags.put_flag(%{key: "new_checkout", enabled: false})
     {changed, stream} = Client.next_event(stream)
     assert changed["event"] == "flag_changed"
-    assert %{"flags" => %{"new_checkout" => nc}, "removed" => [], "etag" => new_etag} = changed["data"]
+
+    assert %{"flags" => %{"new_checkout" => nc}, "removed" => [], "etag" => new_etag} =
+             changed["data"]
+
     assert map_size(changed["data"]["flags"]) == 1
     assert nc["value"] == false
     assert nc["reason"] == "DISABLED"
@@ -45,7 +48,13 @@ defmodule AshFeatureFlags.Web.SSETest do
     {:ok, _} =
       WebFlags.put_flag(%{
         key: "theme",
-        rules: [%{id: "beta", conditions: [%{attribute: "country", operator: "eq", values: ["BE"]}], variant: "neo"}]
+        rules: [
+          %{
+            id: "beta",
+            conditions: [%{attribute: "country", operator: "eq", values: ["BE"]}],
+            variant: "neo"
+          }
+        ]
       })
 
     # ... but bumps the version, which is part of the evaluation
@@ -60,10 +69,17 @@ defmodule AshFeatureFlags.Web.SSETest do
 
     :ok = WebFlags.delete_flag("brand_new")
     {deleted, stream} = Client.next_event(stream)
-    assert deleted["data"] == %{"flags" => %{}, "removed" => ["brand_new"], "etag" => deleted["data"]["etag"]}
+
+    assert deleted["data"] == %{
+             "flags" => %{},
+             "removed" => ["brand_new"],
+             "etag" => deleted["data"]["etag"]
+           }
 
     # the stream's id matches the snapshot endpoint's ETag for the same context
-    response = Req.get!(url <> "/flags/snapshot?" <> context_query(%{"country" => "DE"}), retry: false)
+    response =
+      Req.get!(url <> "/flags/snapshot?" <> context_query(%{"country" => "DE"}), retry: false)
+
     assert Req.Response.get_header(response, "etag") == [deleted["data"]["etag"]]
     Client.close(stream)
   end
@@ -96,13 +112,31 @@ defmodule AshFeatureFlags.Web.SSETest do
     stream = Client.open(url <> "/")
     {_retry, stream} = Client.next(stream)
     {snapshot, stream} = Client.next_event(stream)
-    assert snapshot["data"]["flags"] == %{key => %{"key" => key, "value" => false, "variant" => "off", "reason" => "DISABLED", "version" => 1}}
+
+    assert snapshot["data"]["flags"] == %{
+             key => %{
+               "key" => key,
+               "value" => false,
+               "variant" => "off",
+               "reason" => "DISABLED",
+               "version" => 1
+             }
+           }
 
     record |> Ash.Changeset.for_update(:enable, %{}) |> Ash.update!()
 
     {event, stream} = Client.next_event(stream)
     assert event["event"] == "flag_changed"
-    assert event["data"]["flags"] == %{key => %{"key" => key, "value" => true, "variant" => "on", "reason" => "STATIC", "version" => 2}}
+
+    assert event["data"]["flags"] == %{
+             key => %{
+               "key" => key,
+               "value" => true,
+               "variant" => "on",
+               "reason" => "STATIC",
+               "version" => 2
+             }
+           }
 
     Ash.get!(AshFeatureFlags.Test.Flag, record.id) |> Ash.destroy!()
     {event, _stream} = Client.next_event(stream)
@@ -143,14 +177,18 @@ defmodule AshFeatureFlags.Web.SSETest do
     {_snapshot, stream} = Client.next_event(stream)
 
     [{pid, _}] = Registry.lookup(AshFeatureFlags.Registry, {SSE, WebFlags})
-    assert Registry.lookup(AshFeatureFlags.Registry, {WebFlags, :all}) |> Enum.any?(&(elem(&1, 0) == pid))
+
+    assert Registry.lookup(AshFeatureFlags.Registry, {WebFlags, :all})
+           |> Enum.any?(&(elem(&1, 0) == pid))
 
     :ok = SSE.close_all(WebFlags)
     assert {:end, _} = Client.next(stream)
 
     # the handler process keeps serving the connection, but no longer receives events
     assert Registry.lookup(AshFeatureFlags.Registry, {SSE, WebFlags}) == []
-    refute Registry.lookup(AshFeatureFlags.Registry, {WebFlags, :all}) |> Enum.any?(&(elem(&1, 0) == pid))
+
+    refute Registry.lookup(AshFeatureFlags.Registry, {WebFlags, :all})
+           |> Enum.any?(&(elem(&1, 0) == pid))
   end
 
   test "max_duration ends the stream" do
@@ -181,7 +219,10 @@ defmodule AshFeatureFlags.Web.SSETest do
     {:ok, _} = WebFlags.put_flag(%{key: "dark_mode", enabled: true})
     {message, _} = Client.next_event(stream)
     refute Map.has_key?(message, "event")
-    assert %{"type" => "refetchEvaluation", "etag" => etag, "lastModified" => last} = message["data"]
+
+    assert %{"type" => "refetchEvaluation", "etag" => etag, "lastModified" => last} =
+             message["data"]
+
     assert message["id"] == etag
     assert is_integer(last)
   end

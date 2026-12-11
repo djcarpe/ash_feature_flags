@@ -123,7 +123,10 @@ defmodule AshFeatureFlags.Evaluator do
   @doc "Returns true when every (or any, for `match: :any`) condition of `rule` holds."
   @spec rule_matches?(Rule.t(), Context.t()) :: boolean()
   def rule_matches?(%Rule{conditions: []}, _ctx), do: true
-  def rule_matches?(%Rule{match: :any, conditions: cs}, ctx), do: Enum.any?(cs, &condition_matches?(&1, ctx))
+
+  def rule_matches?(%Rule{match: :any, conditions: cs}, ctx),
+    do: Enum.any?(cs, &condition_matches?(&1, ctx))
+
   def rule_matches?(%Rule{conditions: cs}, ctx), do: Enum.all?(cs, &condition_matches?(&1, ctx))
 
   @doc """
@@ -166,11 +169,17 @@ defmodule AshFeatureFlags.Evaluator do
             version: flag.version
           }
         else
-          %{Evaluation.error(flag.key, :type_mismatch, "variant #{variant} is not a #{flag.kind}") | version: flag.version}
+          %{
+            Evaluation.error(flag.key, :type_mismatch, "variant #{variant} is not a #{flag.kind}")
+            | version: flag.version
+          }
         end
 
       :error ->
-        %{Evaluation.error(flag.key, :general, "variant #{inspect(variant)} is not defined") | version: flag.version}
+        %{
+          Evaluation.error(flag.key, :general, "variant #{inspect(variant)} is not defined")
+          | version: flag.version
+        }
     end
   end
 
@@ -188,7 +197,9 @@ defmodule AshFeatureFlags.Evaluator do
 
   defp compare(:not_contains, actual, values), do: not compare(:contains, actual, values)
 
-  defp compare(:starts_with, actual, values), do: string_op(actual, values, &String.starts_with?/2)
+  defp compare(:starts_with, actual, values),
+    do: string_op(actual, values, &String.starts_with?/2)
+
   defp compare(:ends_with, actual, values), do: string_op(actual, values, &String.ends_with?/2)
 
   defp compare(:matches, actual, values) do
@@ -343,5 +354,6 @@ defmodule AshFeatureFlags.Evaluator do
       {:error, _} -> :error
     end
   end
+
   defp to_datetime(_), do: :error
 end

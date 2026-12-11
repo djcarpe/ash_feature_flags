@@ -41,7 +41,13 @@ defmodule AshFeatureFlags.Test.WebFixtures do
         key: "admin_panel",
         enabled: true,
         default_variant: "off",
-        rules: [%{id: "admins", conditions: [%{attribute: "actor.admin", operator: "eq", values: [true]}], variant: "on"}]
+        rules: [
+          %{
+            id: "admins",
+            conditions: [%{attribute: "actor.admin", operator: "eq", values: [true]}],
+            variant: "on"
+          }
+        ]
       }
     ]
   end
@@ -49,7 +55,8 @@ defmodule AshFeatureFlags.Test.WebFixtures do
   @doc "Starts `AshFeatureFlags.Test.WebFlags` with the fixture flags (to be called from a test)."
   def start_flags(extra \\ []) do
     ExUnit.Callbacks.start_supervised!(
-      {AshFeatureFlags.Test.WebFlags, [store: {AshFeatureFlags.Store.Memory, flags: flags() ++ extra}]}
+      {AshFeatureFlags.Test.WebFlags,
+       [store: {AshFeatureFlags.Store.Memory, flags: flags() ++ extra}]}
     )
   end
 
@@ -131,8 +138,11 @@ defmodule AshFeatureFlags.Test.WebSocket do
   @impl true
   def connect(params, socket, _connect_info) do
     case params do
-      %{"user_id" => id} -> {:ok, assign(socket, :user, %{id: id, admin: params["admin"] == "true"})}
-      _ -> {:ok, socket}
+      %{"user_id" => id} ->
+        {:ok, assign(socket, :user, %{id: id, admin: params["admin"] == "true"})}
+
+      _ ->
+        {:ok, socket}
     end
   end
 

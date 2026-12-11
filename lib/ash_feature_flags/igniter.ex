@@ -206,7 +206,9 @@ if Code.ensure_loaded?(Igniter) do
         "config.exs",
         opts.app,
         [:ash_domains],
-        [opts.domain], updater: &Igniter.Code.List.append_new_to_list(&1, opts.domain))
+        [opts.domain],
+        updater: &Igniter.Code.List.append_new_to_list(&1, opts.domain)
+      )
     end
 
     # Adds `resource <resource>` to the domain's `resources` block (creating the

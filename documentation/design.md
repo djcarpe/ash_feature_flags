@@ -322,3 +322,31 @@ Integration suites that need servers are tagged (`:postgres`, `:redis`, `:valkey
 - **ash_graphql subscriptions only follow create/update/destroy**, which is why `enable`/`disable`/`archive` are update actions rather than generic actions.
 - **Provider SDKs** (LaunchDarkly's Erlang SDK, etc.) are heavy and some need streaming connections; the adapters use documented HTTP evaluation APIs instead, and the OpenFeature bridge covers SDK-based providers.
 - **Remote-evaluation caching** trades freshness for latency; `evaluation_ttl` defaults to 30 seconds and the poller invalidates on change.
+
+## 6. Implementation notes (as built)
+
+Where the code differs from the plan above, the code and the guides are right:
+
+- Hosted providers live under `AshFeatureFlags.Store.*` (`Store.LaunchDarkly`,
+  `Store.Unleash`, `Store.Flagsmith`, `Store.PostHog`, `Store.OFREP`,
+  `Store.OpenFeature`), with `Store.Poller` publishing changes it detects and
+  `Store.Composite` combining stores. LaunchDarkly uses the client-side evaluation
+  endpoints (client-side ID or mobile key), so only flags made available to
+  client-side SDKs are visible and no evaluation events are sent.
+- For remote-evaluation stores any change event clears the whole cache, because a
+  change can affect every tenant's cached evaluations.
+- The injected `read` action has optional keyset/offset pagination, so bulk
+  updates and destroys can stream. In ash_graphql, list queries on it need
+  `paginate_with: nil` to return a plain list. Bulk actions skip notifiers unless
+  called with `notify?: true`.
+- The GraphQL query is `featureFlags`; the per-subscriber re-evaluation type is
+  `FeatureFlagReevaluation`. `Json` arguments are JSON-encoded strings.
+  `Propagation.Absinthe` publishes only on the node where the change happened
+  (Absinthe distributes it), or on every node with `mode: :every_node`.
+- ash_typescript 0.20 cannot expose map-backed custom types through RPC, so
+  `AshFeatureFlags.TypeScript.actions/0` and `calculations/0` define RPC-friendly
+  versions of `evaluate`, `evaluate_all` and the `evaluation` calculation.
+- The dashboard router is `AshFeatureFlags.Dashboard.Router` (`actor:` option),
+  ships its own layout and JavaScript, and edits rules with a structured editor.
+- Bucketing hashes the string form of non-string values (`"#{salt}.#{value}"`);
+  pinned vectors live in `test/ash_feature_flags/core/bucketing_test.exs`.

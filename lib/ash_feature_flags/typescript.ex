@@ -18,7 +18,8 @@ defmodule AshFeatureFlags.TypeScript.JSONValue do
   def storage_type(_), do: :jsonb
 
   @impl true
-  def cast_input(value, constraints), do: AshFeatureFlags.Types.JSONValue.cast_input(value, constraints)
+  def cast_input(value, constraints),
+    do: AshFeatureFlags.Types.JSONValue.cast_input(value, constraints)
 
   @impl true
   def cast_stored(value, _), do: {:ok, value}
@@ -233,7 +234,7 @@ if Code.ensure_loaded?(AshTypescript) do
 
       for {action, default} <- actions, name = Keyword.get(opts, action, default), name do
         quote do
-          rpc_action unquote(name), unquote(action)
+          rpc_action(unquote(name), unquote(action))
         end
       end
     end
@@ -317,10 +318,10 @@ if Code.ensure_loaded?(AshTypescript) do
           use AshTypescript.TypedChannel
 
           typed_channel do
-            topic unquote(topic)
+            topic(unquote(topic))
 
             resource unquote(resource) do
-              unquote_splicing(publishes)
+              (unquote_splicing(publishes))
             end
           end
 
@@ -347,8 +348,12 @@ if Code.ensure_loaded?(AshTypescript) do
       end
 
       defp authorized?(nil, _topic, _params, _socket), do: true
-      defp authorized?(fun, topic, params, socket) when is_function(fun, 3), do: fun.(topic, params, socket) == true
-      defp authorized?({m, f, a}, topic, params, socket), do: apply(m, f, [topic, params, socket | a]) == true
+
+      defp authorized?(fun, topic, params, socket) when is_function(fun, 3),
+        do: fun.(topic, params, socket) == true
+
+      defp authorized?({m, f, a}, topic, params, socket),
+        do: apply(m, f, [topic, params, socket | a]) == true
     end
   end
 end

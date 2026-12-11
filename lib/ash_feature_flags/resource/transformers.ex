@@ -62,7 +62,11 @@ defmodule AshFeatureFlags.Resource.Transformers.AddFlagFields do
       description: "Unique key clients use to reference the flag."
     )
     |> Builder.add_new_attribute(:description, :string, public?: true)
-    |> Builder.add_new_attribute(:enabled, :boolean, allow_nil?: false, default: false, public?: true)
+    |> Builder.add_new_attribute(:enabled, :boolean,
+      allow_nil?: false,
+      default: false,
+      public?: true
+    )
     |> Builder.add_new_attribute(:kind, :atom,
       allow_nil?: false,
       default: :boolean,
@@ -90,8 +94,16 @@ defmodule AshFeatureFlags.Resource.Transformers.AddFlagFields do
       description: "Ordered targeting rules."
     )
     |> Builder.add_new_attribute(:salt, :string, public?: true)
-    |> Builder.add_new_attribute(:tags, {:array, :string}, allow_nil?: false, default: [], public?: true)
-    |> Builder.add_new_attribute(:archived, :boolean, allow_nil?: false, default: false, public?: true)
+    |> Builder.add_new_attribute(:tags, {:array, :string},
+      allow_nil?: false,
+      default: [],
+      public?: true
+    )
+    |> Builder.add_new_attribute(:archived, :boolean,
+      allow_nil?: false,
+      default: false,
+      public?: true
+    )
     |> Builder.add_new_attribute(:version, :integer,
       allow_nil?: false,
       default: 1,
@@ -125,7 +137,10 @@ defmodule AshFeatureFlags.Resource.Transformers.AddFlagFields do
 
   defp add_calculations({:ok, dsl}) do
     dsl
-    |> Builder.add_new_calculation(:evaluation, AshFeatureFlags.Types.EvaluationResult, Calculations.Evaluate,
+    |> Builder.add_new_calculation(
+      :evaluation,
+      AshFeatureFlags.Types.EvaluationResult,
+      Calculations.Evaluate,
       public?: true,
       description: "The flag evaluated for the actor of the read (and the optional arguments).",
       arguments: [
@@ -133,7 +148,10 @@ defmodule AshFeatureFlags.Resource.Transformers.AddFlagFields do
         Builder.build_calculation_argument(:attributes, :map, allow_nil?: true)
       ]
     )
-    |> Builder.add_new_calculation(:change_payload, AshFeatureFlags.Types.ChangePayload, Calculations.ChangePayload,
+    |> Builder.add_new_calculation(
+      :change_payload,
+      AshFeatureFlags.Types.ChangePayload,
+      Calculations.ChangePayload,
       public?: true,
       description: "The small payload pushed to front-ends when the flag changes."
     )
@@ -148,13 +166,21 @@ defmodule AshFeatureFlags.Resource.Transformers.AddFlagFields do
       bump = Builder.build_action_change(Changes.BumpVersion)
       audit = Builder.build_action_change(Changes.Audit)
 
-      primary? = fn type -> not Enum.any?(Ash.Resource.Info.actions(dsl), &(&1.type == type and &1.primary?)) end
+      primary? = fn type ->
+        not Enum.any?(Ash.Resource.Info.actions(dsl), &(&1.type == type and &1.primary?))
+      end
 
       dsl
       |> Builder.add_new_action(:read, :read,
         primary?: primary?.(:read),
         # Optional pagination; keyset also lets bulk updates/destroys stream.
-        pagination: Builder.build_pagination(keyset?: true, offset?: true, required?: false, countable: true)
+        pagination:
+          Builder.build_pagination(
+            keyset?: true,
+            offset?: true,
+            required?: false,
+            countable: true
+          )
       )
       |> Builder.add_new_action(:read, :by_key, get_by: [:key])
       |> Builder.add_new_action(:create, :create,
@@ -171,22 +197,38 @@ defmodule AshFeatureFlags.Resource.Transformers.AddFlagFields do
       |> Builder.add_new_action(:update, :enable,
         accept: [],
         require_atomic?: false,
-        changes: [Builder.build_action_change(Builtins.set_attribute(:enabled, true)), bump, audit]
+        changes: [
+          Builder.build_action_change(Builtins.set_attribute(:enabled, true)),
+          bump,
+          audit
+        ]
       )
       |> Builder.add_new_action(:update, :disable,
         accept: [],
         require_atomic?: false,
-        changes: [Builder.build_action_change(Builtins.set_attribute(:enabled, false)), bump, audit]
+        changes: [
+          Builder.build_action_change(Builtins.set_attribute(:enabled, false)),
+          bump,
+          audit
+        ]
       )
       |> Builder.add_new_action(:update, :archive,
         accept: [],
         require_atomic?: false,
-        changes: [Builder.build_action_change(Builtins.set_attribute(:archived, true)), bump, audit]
+        changes: [
+          Builder.build_action_change(Builtins.set_attribute(:archived, true)),
+          bump,
+          audit
+        ]
       )
       |> Builder.add_new_action(:update, :unarchive,
         accept: [],
         require_atomic?: false,
-        changes: [Builder.build_action_change(Builtins.set_attribute(:archived, false)), bump, audit]
+        changes: [
+          Builder.build_action_change(Builtins.set_attribute(:archived, false)),
+          bump,
+          audit
+        ]
       )
       |> Builder.add_new_action(:destroy, :destroy,
         primary?: primary?.(:destroy),
@@ -223,7 +265,8 @@ defmodule AshFeatureFlags.Resource.Transformers.AddFlagFields do
     if AshFeatureFlags.Resource.Notifier in current do
       {:ok, dsl}
     else
-      {:ok, Transformer.persist(dsl, :simple_notifiers, [AshFeatureFlags.Resource.Notifier | current])}
+      {:ok,
+       Transformer.persist(dsl, :simple_notifiers, [AshFeatureFlags.Resource.Notifier | current])}
     end
   end
 
@@ -236,7 +279,17 @@ defmodule AshFeatureFlags.Resource.Verifiers.VerifyFlagFields do
 
   alias Spark.Dsl.Verifier
 
-  @required [:key, :enabled, :kind, :variants, :default_variant, :off_variant, :rules, :archived, :version]
+  @required [
+    :key,
+    :enabled,
+    :kind,
+    :variants,
+    :default_variant,
+    :off_variant,
+    :rules,
+    :archived,
+    :version
+  ]
 
   @impl true
   def verify(dsl) do
@@ -265,7 +318,8 @@ defmodule AshFeatureFlags.Resource.Verifiers.VerifyFlagFields do
       true ->
         audit = Verifier.get_option(dsl, [:feature_flags], :audit_resource)
 
-        if audit && Code.ensure_loaded?(audit) && not AshFeatureFlags.AuditResource.audit_resource?(audit) do
+        if audit && Code.ensure_loaded?(audit) &&
+             not AshFeatureFlags.AuditResource.audit_resource?(audit) do
           {:error,
            Spark.Error.DslError.exception(
              module: module,

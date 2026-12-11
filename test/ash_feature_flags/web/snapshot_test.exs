@@ -75,6 +75,7 @@ defmodule AshFeatureFlags.Web.SnapshotTest do
   test "client context from the query string and from a POST body" do
     context = Jason.encode!(%{"country" => "NL", "targetingKey" => "u1"})
     conn = conn(:get, "/?context=#{URI.encode_www_form(context)}") |> call()
+
     assert body(conn)["flags"]["theme"] |> Map.take(["value", "reason", "ruleId"]) ==
              %{"value" => "neo", "reason" => "TARGETING_MATCH", "ruleId" => "beta"}
 
@@ -87,7 +88,10 @@ defmodule AshFeatureFlags.Web.SnapshotTest do
   end
 
   test "client context is ignored with client_context: false" do
-    conn = conn(:get, "/?context=#{URI.encode_www_form(~s({"country":"NL"}))}") |> call(client_context: false)
+    conn =
+      conn(:get, "/?context=#{URI.encode_www_form(~s({"country":"NL"}))}")
+      |> call(client_context: false)
+
     assert body(conn)["flags"]["theme"]["value"] == "classic"
   end
 
@@ -98,13 +102,20 @@ defmodule AshFeatureFlags.Web.SnapshotTest do
     conn = conn(:get, "/") |> assign(:user, %{id: "1", admin: false}) |> call()
     assert body(conn)["flags"]["admin_panel"]["value"] == false
 
-    conn = conn(:get, "/") |> assign(:me, %{id: "2", admin: true}) |> call(actor: fn conn -> conn.assigns.me end)
+    conn =
+      conn(:get, "/")
+      |> assign(:me, %{id: "2", admin: true})
+      |> call(actor: fn conn -> conn.assigns.me end)
+
     assert body(conn)["flags"]["admin_panel"]["value"] == true
   end
 
   test "the context option adjusts the context" do
     add_country = fn conn, ctx ->
-      [attributes: %{"country" => conn |> get_req_header("x-country") |> List.first()}, targeting_key: ctx.targeting_key]
+      [
+        attributes: %{"country" => conn |> get_req_header("x-country") |> List.first()},
+        targeting_key: ctx.targeting_key
+      ]
     end
 
     conn = conn(:get, "/") |> put_req_header("x-country", "NL") |> call(context: add_country)
@@ -147,14 +158,22 @@ defmodule AshFeatureFlags.Web.SnapshotTest do
     assert [expose] = get_resp_header(conn, "access-control-expose-headers")
     assert expose =~ "etag"
 
-    conn = conn(:options, "/") |> put_req_header("origin", "https://a.example") |> call(cors: ["https://a.example"])
+    conn =
+      conn(:options, "/")
+      |> put_req_header("origin", "https://a.example")
+      |> call(cors: ["https://a.example"])
+
     assert conn.status == 204
     assert get_resp_header(conn, "access-control-allow-origin") == ["https://a.example"]
     assert get_resp_header(conn, "access-control-allow-credentials") == ["true"]
     assert [methods] = get_resp_header(conn, "access-control-allow-methods")
     assert methods =~ "GET"
 
-    conn = conn(:get, "/") |> put_req_header("origin", "https://evil.example") |> call(cors: ["https://a.example"])
+    conn =
+      conn(:get, "/")
+      |> put_req_header("origin", "https://evil.example")
+      |> call(cors: ["https://a.example"])
+
     assert get_resp_header(conn, "access-control-allow-origin") == []
 
     conn = conn(:get, "/") |> put_req_header("origin", "https://a.example") |> call()
@@ -173,13 +192,17 @@ defmodule AshFeatureFlags.Web.SnapshotTest do
       conn = conn(:get, "/") |> assign(:user, %{id: "actor-1"})
 
       assert Support.context(conn, opts, %{"targetingKey" => "client"}).targeting_key == "actor-1"
-      assert Support.context(conn(:get, "/"), opts, %{"targetingKey" => "client"}).targeting_key == "client"
+
+      assert Support.context(conn(:get, "/"), opts, %{"targetingKey" => "client"}).targeting_key ==
+               "client"
 
       opts = Support.init!(instance: WebFlags, actor: :user, client_targeting_key: :override)
       assert Support.context(conn, opts, %{"targetingKey" => "client"}).targeting_key == "client"
 
       opts = Support.init!(instance: WebFlags, actor: :user, client_targeting_key: :ignore)
-      assert Support.context(conn(:get, "/"), opts, %{"targetingKey" => "client"}).targeting_key == nil
+
+      assert Support.context(conn(:get, "/"), opts, %{"targetingKey" => "client"}).targeting_key ==
+               nil
     end
 
     test "the default actor and tenant come from Ash.PlugHelpers or assigns" do
@@ -193,7 +216,10 @@ defmodule AshFeatureFlags.Web.SnapshotTest do
       ctx = Support.context(conn, opts)
       assert ctx.actor == %{id: "a"}
       assert ctx.tenant == "acme"
-      assert Support.context(assign(conn(:get, "/"), :current_user, %{id: "b"}), opts).actor == %{id: "b"}
+
+      assert Support.context(assign(conn(:get, "/"), :current_user, %{id: "b"}), opts).actor == %{
+               id: "b"
+             }
     end
 
     test "diff and etags" do

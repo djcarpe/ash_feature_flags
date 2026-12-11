@@ -9,7 +9,16 @@ defmodule AshFeatureFlags.Test.WebSSEClient do
 
   @doc "Starts Bandit on a free loopback port serving `plug`. Returns the base URL."
   def start_server(plug) do
-    pid = ExUnit.Callbacks.start_supervised!({Bandit, plug: plug, ip: :loopback, port: 0, startup_log: false, thousand_island_options: [shutdown_timeout: 100]})
+    pid =
+      ExUnit.Callbacks.start_supervised!(
+        {Bandit,
+         plug: plug,
+         ip: :loopback,
+         port: 0,
+         startup_log: false,
+         thousand_island_options: [shutdown_timeout: 100]}
+      )
+
     {:ok, {_ip, port}} = ThousandIsland.listener_info(pid)
     "http://127.0.0.1:#{port}"
   end
@@ -20,7 +29,9 @@ defmodule AshFeatureFlags.Test.WebSSEClient do
   """
   def open(url, headers \\ []) do
     %URI{host: host, port: port, path: path, query: query} = URI.parse(url)
-    {:ok, socket} = :gen_tcp.connect(String.to_charlist(host), port, [:binary, active: false, packet: :raw])
+
+    {:ok, socket} =
+      :gen_tcp.connect(String.to_charlist(host), port, [:binary, active: false, packet: :raw])
 
     target = (path || "/") <> if(query, do: "?" <> query, else: "")
     extra = Enum.map(headers, fn {k, v} -> [k, ": ", v, "\r\n"] end)
@@ -37,7 +48,15 @@ defmodule AshFeatureFlags.Test.WebSSEClient do
       ])
 
     {status, resp_headers, rest} = read_head(socket, "")
-    stream = %{socket: socket, status: status, headers: resp_headers, raw: rest, buffer: "", done: false}
+
+    stream = %{
+      socket: socket,
+      status: status,
+      headers: resp_headers,
+      raw: rest,
+      buffer: "",
+      done: false
+    }
 
     if resp_headers["transfer-encoding"] == "chunked" do
       stream
@@ -67,7 +86,8 @@ defmodule AshFeatureFlags.Test.WebSSEClient do
     end
   end
 
-  defp read_exact(_socket, acc, length) when byte_size(acc) >= length, do: binary_part(acc, 0, length)
+  defp read_exact(_socket, acc, length) when byte_size(acc) >= length,
+    do: binary_part(acc, 0, length)
 
   defp read_exact(socket, acc, length) do
     {:ok, data} = :gen_tcp.recv(socket, 0, 5_000)
@@ -92,9 +112,14 @@ defmodule AshFeatureFlags.Test.WebSSEClient do
           case decode_chunks(stream) do
             {:more, stream} ->
               case :gen_tcp.recv(stream.socket, 0, timeout) do
-                {:ok, data} -> next(%{stream | raw: stream.raw <> data}, timeout)
-                {:error, :closed} -> {:end, %{stream | done: true}}
-                {:error, :timeout} -> flunk("no SSE data within #{timeout}ms; buffer: #{inspect(stream.buffer)}")
+                {:ok, data} ->
+                  next(%{stream | raw: stream.raw <> data}, timeout)
+
+                {:error, :closed} ->
+                  {:end, %{stream | done: true}}
+
+                {:error, :timeout} ->
+                  flunk("no SSE data within #{timeout}ms; buffer: #{inspect(stream.buffer)}")
               end
 
             {:progress, stream} ->

@@ -39,7 +39,10 @@ defmodule AshFeatureFlags.Types.JSONValue do
   defp json?(v) when is_boolean(v) or is_number(v) or is_binary(v) or is_nil(v), do: true
   defp json?(v) when is_list(v), do: Enum.all?(v, &json?/1)
   defp json?(%{__struct__: _}), do: false
-  defp json?(v) when is_map(v), do: Enum.all?(v, fn {k, val} -> (is_binary(k) or is_atom(k)) and json?(val) end)
+
+  defp json?(v) when is_map(v),
+    do: Enum.all?(v, fn {k, val} -> (is_binary(k) or is_atom(k)) and json?(val) end)
+
   defp json?(_), do: false
 end
 

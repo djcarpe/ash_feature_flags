@@ -103,7 +103,12 @@ defmodule AshFeatureFlags.Condition do
   @operators ~w(eq neq in not_in contains not_contains starts_with ends_with matches gt gte lt lte
                 exists not_exists semver_eq semver_gt semver_gte semver_lt semver_lte before after)a
 
-  @type t :: %__MODULE__{attribute: String.t(), operator: atom(), values: list(), negate: boolean()}
+  @type t :: %__MODULE__{
+          attribute: String.t(),
+          operator: atom(),
+          values: list(),
+          negate: boolean()
+        }
   defstruct attribute: nil, operator: :eq, values: [], negate: false
 
   @doc "Every supported operator."
@@ -134,7 +139,12 @@ defmodule AshFeatureFlags.Condition do
   @doc "Converts a condition into a JSON-friendly map (`negate` only when true)."
   @spec to_map(t()) :: map()
   def to_map(%__MODULE__{} = c) do
-    map = %{"attribute" => c.attribute, "operator" => Atom.to_string(c.operator), "values" => c.values}
+    map = %{
+      "attribute" => c.attribute,
+      "operator" => Atom.to_string(c.operator),
+      "values" => c.values
+    }
+
     if c.negate, do: Map.put(map, "negate", true), else: map
   end
 

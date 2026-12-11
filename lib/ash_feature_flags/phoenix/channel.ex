@@ -65,15 +65,32 @@ if Code.ensure_loaded?(Phoenix.Channel) do
 
         @impl Phoenix.Channel
         def join(topic, params, socket),
-          do: AshFeatureFlags.Phoenix.Channel.join_flags(topic, params, socket, __ash_feature_flags_opts__())
+          do:
+            AshFeatureFlags.Phoenix.Channel.join_flags(
+              topic,
+              params,
+              socket,
+              __ash_feature_flags_opts__()
+            )
 
         @impl Phoenix.Channel
         def handle_in(event, payload, socket),
-          do: AshFeatureFlags.Phoenix.Channel.handle_flags_in(event, payload, socket, __ash_feature_flags_opts__())
+          do:
+            AshFeatureFlags.Phoenix.Channel.handle_flags_in(
+              event,
+              payload,
+              socket,
+              __ash_feature_flags_opts__()
+            )
 
         @impl Phoenix.Channel
         def handle_info(message, socket),
-          do: AshFeatureFlags.Phoenix.Channel.handle_flags_info(message, socket, __ash_feature_flags_opts__())
+          do:
+            AshFeatureFlags.Phoenix.Channel.handle_flags_info(
+              message,
+              socket,
+              __ash_feature_flags_opts__()
+            )
 
         defoverridable join: 3, handle_in: 3, handle_info: 2
       end
@@ -155,7 +172,8 @@ if Code.ensure_loaded?(Phoenix.Channel) do
     end
 
     @doc "Handles change events of the instance: pushes `flags_changed` when this socket's evaluations changed."
-    @spec handle_flags_info(term(), Phoenix.Socket.t(), keyword()) :: {:noreply, Phoenix.Socket.t()}
+    @spec handle_flags_info(term(), Phoenix.Socket.t(), keyword()) ::
+            {:noreply, Phoenix.Socket.t()}
     def handle_flags_info({:ash_feature_flags, instance, %Event{} = event}, socket, _opts) do
       state = socket.assigns[@assign]
 
@@ -175,7 +193,13 @@ if Code.ensure_loaded?(Phoenix.Channel) do
 
               {changed, removed} ->
                 etag = Support.etag(new)
-                push(socket, "flags_changed", %{"flags" => changed, "removed" => removed, "etag" => etag})
+
+                push(socket, "flags_changed", %{
+                  "flags" => changed,
+                  "removed" => removed,
+                  "etag" => etag
+                })
+
                 {:noreply, assign(socket, @assign, %{state | current: new, etag: etag})}
             end
         end

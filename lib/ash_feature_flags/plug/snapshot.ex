@@ -44,7 +44,8 @@ if Code.ensure_loaded?(Plug.Conn) do
 
     @impl Plug
     @spec call(Plug.Conn.t(), map()) :: Plug.Conn.t()
-    def call(%Plug.Conn{method: "OPTIONS"} = conn, opts), do: HTTP.preflight(conn, opts, "GET, HEAD, POST, OPTIONS")
+    def call(%Plug.Conn{method: "OPTIONS"} = conn, opts),
+      do: HTTP.preflight(conn, opts, "GET, HEAD, POST, OPTIONS")
 
     def call(%Plug.Conn{method: method} = conn, opts) when method in ["GET", "HEAD", "POST"] do
       conn = HTTP.cors(conn, opts)
@@ -60,10 +61,16 @@ if Code.ensure_loaded?(Plug.Conn) do
           conn
 
         {:error, :parse_error, conn} ->
-          HTTP.json(conn, 400, %{"errorCode" => "PARSE_ERROR", "errorDetails" => "the context is not a JSON object"})
+          HTTP.json(conn, 400, %{
+            "errorCode" => "PARSE_ERROR",
+            "errorDetails" => "the context is not a JSON object"
+          })
 
         {:error, :parse_error} ->
-          HTTP.json(conn, 400, %{"errorCode" => "PARSE_ERROR", "errorDetails" => "the context is not a JSON object"})
+          HTTP.json(conn, 400, %{
+            "errorCode" => "PARSE_ERROR",
+            "errorDetails" => "the context is not a JSON object"
+          })
       end
     end
 

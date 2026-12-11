@@ -41,10 +41,10 @@ defmodule AshFeatureFlags.Test.GraphQL.Flag do
     end
 
     subscriptions do
-      pubsub AshFeatureFlags.Test.GraphQL.AshEndpoint
+      pubsub(AshFeatureFlags.Test.GraphQL.AshEndpoint)
 
       subscribe :feature_flag_record_changed do
-        action_types [:create, :update, :destroy]
+        action_types([:create, :update, :destroy])
       end
     end
   end
@@ -56,7 +56,9 @@ defmodule AshFeatureFlags.Test.GraphQL.Flags do
     otp_app: :ash_feature_flags,
     store: {AshFeatureFlags.Store.Ash, resource: AshFeatureFlags.Test.GraphQL.Flag},
     cache: AshFeatureFlags.Cache.ETS,
-    propagation: [{AshFeatureFlags.Propagation.Absinthe, pubsub: AshFeatureFlags.Test.GraphQL.AshEndpoint}]
+    propagation: [
+      {AshFeatureFlags.Propagation.Absinthe, pubsub: AshFeatureFlags.Test.GraphQL.AshEndpoint}
+    ]
 end
 
 defmodule AshFeatureFlags.Test.GraphQL.MemoryFlags do
@@ -64,7 +66,9 @@ defmodule AshFeatureFlags.Test.GraphQL.MemoryFlags do
   use AshFeatureFlags,
     otp_app: :ash_feature_flags,
     store: {AshFeatureFlags.Store.Memory, flags: []},
-    propagation: [{AshFeatureFlags.Propagation.Absinthe, pubsub: AshFeatureFlags.Test.GraphQL.PlainEndpoint}]
+    propagation: [
+      {AshFeatureFlags.Propagation.Absinthe, pubsub: AshFeatureFlags.Test.GraphQL.PlainEndpoint}
+    ]
 end
 
 defmodule AshFeatureFlags.Test.GraphQL.FlagTypes do
@@ -84,17 +88,17 @@ defmodule AshFeatureFlags.Test.GraphQL.AshSchema do
   use Absinthe.Schema
   use AshGraphql, domains: [AshFeatureFlags.Test.GraphQL.Domain]
 
-  import_types AshFeatureFlags.Test.GraphQL.FlagTypes, except: [:json, :feature_flag_evaluation]
+  import_types(AshFeatureFlags.Test.GraphQL.FlagTypes, except: [:json, :feature_flag_evaluation])
 
   query do
-    import_fields :feature_flag_queries
+    import_fields(:feature_flag_queries)
   end
 
   mutation do
   end
 
   subscription do
-    import_fields :feature_flag_subscriptions
+    import_fields(:feature_flag_subscriptions)
   end
 end
 
@@ -103,14 +107,14 @@ defmodule AshFeatureFlags.Test.GraphQL.PlainSchema do
   # Plain Absinthe, no ash_graphql: every type comes from the notation module.
   use Absinthe.Schema
 
-  import_types AshFeatureFlags.Test.GraphQL.MemoryFlagTypes
+  import_types(AshFeatureFlags.Test.GraphQL.MemoryFlagTypes)
 
   query do
-    import_fields :feature_flag_queries
+    import_fields(:feature_flag_queries)
   end
 
   subscription do
-    import_fields :feature_flag_subscriptions
+    import_fields(:feature_flag_subscriptions)
   end
 end
 
@@ -120,10 +124,10 @@ defmodule AshFeatureFlags.Test.GraphQL.ConfiguredSchema do
   # Absinthe context or the application config at runtime.
   use Absinthe.Schema
 
-  import_types AshFeatureFlags.GraphQL
+  import_types(AshFeatureFlags.GraphQL)
 
   query do
-    import_fields :feature_flag_queries
+    import_fields(:feature_flag_queries)
   end
 end
 
@@ -162,7 +166,10 @@ defmodule AshFeatureFlags.Test.GraphQL.Case do
   use ExUnit.CaseTemplate
 
   @pubsub AshFeatureFlags.Test.GraphQL.PubSub
-  @endpoints [AshFeatureFlags.Test.GraphQL.AshEndpoint, AshFeatureFlags.Test.GraphQL.PlainEndpoint]
+  @endpoints [
+    AshFeatureFlags.Test.GraphQL.AshEndpoint,
+    AshFeatureFlags.Test.GraphQL.PlainEndpoint
+  ]
 
   using do
     quote do
@@ -181,8 +188,11 @@ defmodule AshFeatureFlags.Test.GraphQL.Case do
 
     for endpoint <- @endpoints do
       ExUnit.Callbacks.start_supervised!(endpoint)
+
       ExUnit.Callbacks.start_supervised!(
-        Supervisor.child_spec({Absinthe.Subscription, endpoint}, id: {Absinthe.Subscription, endpoint})
+        Supervisor.child_spec({Absinthe.Subscription, endpoint},
+          id: {Absinthe.Subscription, endpoint}
+        )
       )
     end
 
@@ -200,7 +210,13 @@ defmodule AshFeatureFlags.Test.GraphQL.Case do
         []
       )
 
-    {:ok, _, socket} = Phoenix.ChannelTest.subscribe_and_join(socket, Absinthe.Phoenix.Channel, "__absinthe__:control")
+    {:ok, _, socket} =
+      Phoenix.ChannelTest.subscribe_and_join(
+        socket,
+        Absinthe.Phoenix.Channel,
+        "__absinthe__:control"
+      )
+
     socket
   end
 

@@ -54,7 +54,9 @@ defmodule AshFeatureFlags.Web.OFREPTest do
              }
 
       conn = post_json(@single <> "theme", %{context: %{targetingKey: "u1", country: "DE"}})
-      assert %{"value" => "classic", "reason" => "STATIC", "metadata" => %{"reason" => "DEFAULT"}} = body(conn)
+
+      assert %{"value" => "classic", "reason" => "STATIC", "metadata" => %{"reason" => "DEFAULT"}} =
+               body(conn)
     end
 
     test "object values and disabled flags" do
@@ -90,23 +92,41 @@ defmodule AshFeatureFlags.Web.OFREPTest do
       assert conn.status == 400
       assert %{"errorCode" => "TARGETING_KEY_MISSING"} = body(conn)
 
-      conn = post_json(@single <> "theme", %{context: %{targetingKey: "x"}}, require_targeting_key: true)
+      conn =
+        post_json(@single <> "theme", %{context: %{targetingKey: "x"}},
+          require_targeting_key: true
+        )
+
       assert conn.status == 200
     end
 
     test "400 TYPE_MISMATCH when a variant's value does not match the flag's kind" do
-      bad = %Flag{key: "broken", kind: :boolean, enabled: true, variants: %{"on" => "yes", "off" => false}}
+      bad = %Flag{
+        key: "broken",
+        kind: :boolean,
+        enabled: true,
+        variants: %{"on" => "yes", "off" => false}
+      }
+
       AshFeatureFlags.Testing.override(WebFlags, "broken", bad)
 
       conn = post_json(@single <> "broken", %{context: %{}})
       assert conn.status == 400
-      assert %{"key" => "broken", "errorCode" => "TYPE_MISMATCH", "errorDetails" => details} = body(conn)
+
+      assert %{"key" => "broken", "errorCode" => "TYPE_MISMATCH", "errorDetails" => details} =
+               body(conn)
+
       assert details =~ "not a boolean"
     end
 
     test "401 and 403 from the authorize option" do
-      assert post_json(@single <> "theme", %{context: %{}}, authorize: fn _ -> {:error, :unauthorized} end).status == 401
-      assert post_json(@single <> "theme", %{context: %{}}, authorize: fn _ -> {:error, :forbidden} end).status == 403
+      assert post_json(@single <> "theme", %{context: %{}},
+               authorize: fn _ -> {:error, :unauthorized} end
+             ).status == 401
+
+      assert post_json(@single <> "theme", %{context: %{}},
+               authorize: fn _ -> {:error, :forbidden} end
+             ).status == 403
     end
 
     test "only POST is allowed; other paths pass through" do
@@ -128,15 +148,24 @@ defmodule AshFeatureFlags.Web.OFREPTest do
 
       %{"flags" => flags, "metadata" => %{}} = body(conn)
       assert Enum.map(flags, & &1["key"]) == ~w(admin_panel dark_mode limits new_checkout theme)
+
       assert Enum.find(flags, &(&1["key"] == "theme")) |> Map.take(["value", "reason", "variant"]) ==
                %{"value" => "neo", "reason" => "TARGETING_MATCH", "variant" => "neo"}
 
-      conn = post_json(@bulk, %{context: %{targetingKey: "u1", country: "NL"}}, [], [{"if-none-match", etag}])
+      conn =
+        post_json(@bulk, %{context: %{targetingKey: "u1", country: "NL"}}, [], [
+          {"if-none-match", etag}
+        ])
+
       assert conn.status == 304
       assert conn.resp_body == ""
 
       # another context gives another representation
-      conn = post_json(@bulk, %{context: %{targetingKey: "u1", country: "DE"}}, [], [{"if-none-match", etag}])
+      conn =
+        post_json(@bulk, %{context: %{targetingKey: "u1", country: "DE"}}, [], [
+          {"if-none-match", etag}
+        ])
+
       assert conn.status == 200
     end
 
@@ -149,18 +178,31 @@ defmodule AshFeatureFlags.Web.OFREPTest do
     end
 
     test "failed evaluations are failure items" do
-      bad = %Flag{key: "broken", kind: :boolean, enabled: true, variants: %{"on" => "yes", "off" => false}}
+      bad = %Flag{
+        key: "broken",
+        kind: :boolean,
+        enabled: true,
+        variants: %{"on" => "yes", "off" => false}
+      }
+
       AshFeatureFlags.Testing.override(WebFlags, "broken", bad)
 
       flags = body(post_json(@bulk, %{context: %{}}))["flags"]
-      assert %{"key" => "broken", "errorCode" => "TYPE_MISMATCH", "errorDetails" => _} = item = Enum.find(flags, &(&1["key"] == "broken"))
+
+      assert %{"key" => "broken", "errorCode" => "TYPE_MISMATCH", "errorDetails" => _} =
+               item = Enum.find(flags, &(&1["key"] == "broken"))
+
       refute Map.has_key?(item, "value")
     end
 
     test "400 for a malformed body or context" do
       conn = post_json(@bulk, "nope")
       assert conn.status == 400
-      assert body(conn) == %{"errorCode" => "PARSE_ERROR", "errorDetails" => "the request body is not a JSON object"}
+
+      assert body(conn) == %{
+               "errorCode" => "PARSE_ERROR",
+               "errorDetails" => "the request body is not a JSON object"
+             }
 
       conn = post_json(@bulk, %{context: "x"})
       assert conn.status == 400
@@ -171,7 +213,11 @@ defmodule AshFeatureFlags.Web.OFREPTest do
       conn = post_json(@bulk, %{context: %{}}, event_stream: "sse")
 
       assert body(conn)["eventStreams"] == [
-               %{"type" => "sse", "endpoint" => %{"requestUri" => "/sse?format=ofrep"}, "inactivityDelaySec" => 120}
+               %{
+                 "type" => "sse",
+                 "endpoint" => %{"requestUri" => "/sse?format=ofrep"},
+                 "inactivityDelaySec" => 120
+               }
              ]
     end
 
@@ -197,7 +243,11 @@ defmodule AshFeatureFlags.Web.OFREPTest do
       conn = conn(method, path, body && Jason.encode!(body))
       conn = if body, do: put_req_header(conn, "content-type", "application/json"), else: conn
       conn = %{conn | script_name: ["flags"]}
-      AshFeatureFlags.Plug.call(conn, AshFeatureFlags.Plug.init(Keyword.merge([instance: WebFlags], opts)))
+
+      AshFeatureFlags.Plug.call(
+        conn,
+        AshFeatureFlags.Plug.init(Keyword.merge([instance: WebFlags], opts))
+      )
     end
 
     test "routes snapshot and OFREP, 404 otherwise" do
@@ -206,13 +256,22 @@ defmodule AshFeatureFlags.Web.OFREPTest do
       assert mounted(:post, @single <> "theme", %{context: %{}}).status == 200
 
       bulk = mounted(:post, @bulk, %{context: %{}})
+
       assert body(bulk)["eventStreams"] == [
-               %{"type" => "sse", "endpoint" => %{"requestUri" => "/flags/sse?format=ofrep"}, "inactivityDelaySec" => 120}
+               %{
+                 "type" => "sse",
+                 "endpoint" => %{"requestUri" => "/flags/sse?format=ofrep"},
+                 "inactivityDelaySec" => 120
+               }
              ]
 
       assert mounted(:get, "/unknown").status == 404
       assert mounted(:get, "/", nil, snapshot: false).status == 404
-      refute Map.has_key?(body(mounted(:post, @bulk, %{context: %{}}, sse: false)), "eventStreams")
+
+      refute Map.has_key?(
+               body(mounted(:post, @bulk, %{context: %{}}, sse: false)),
+               "eventStreams"
+             )
     end
   end
 end

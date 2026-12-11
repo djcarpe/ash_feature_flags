@@ -15,16 +15,31 @@ defmodule AshFeatureFlags.Instance do
   use Supervisor
   require Logger
 
-  alias AshFeatureFlags.{Cache, Context, Evaluation, Evaluator, Event, Flag, Propagation, Store, Subscribers}
+  alias AshFeatureFlags.{
+    Cache,
+    Context,
+    Evaluation,
+    Evaluator,
+    Event,
+    Flag,
+    Propagation,
+    Store,
+    Subscribers
+  }
 
   @schema [
     otp_app: [type: :atom, doc: "The application whose config holds this instance's options."],
     store: [
       type: :any,
       required: true,
-      doc: "`{store_module, opts}` or a module, e.g. `{AshFeatureFlags.Store.Ash, resource: MyApp.Flag}`."
+      doc:
+        "`{store_module, opts}` or a module, e.g. `{AshFeatureFlags.Store.Ash, resource: MyApp.Flag}`."
     ],
-    cache: [type: :any, default: nil, doc: "`{cache_module, opts}`, a module, or nil for no cache."],
+    cache: [
+      type: :any,
+      default: nil,
+      doc: "`{cache_module, opts}`, a module, or nil for no cache."
+    ],
     propagation: [
       type: {:list, :any},
       default: [],
@@ -48,7 +63,8 @@ defmodule AshFeatureFlags.Instance do
     default_context: [
       type: :keyword_list,
       default: [],
-      doc: "Merged under every evaluation context, e.g. `[attributes: %{\"app_version\" => \"1.2.0\"}]`."
+      doc:
+        "Merged under every evaluation context, e.g. `[attributes: %{\"app_version\" => \"1.2.0\"}]`."
     ],
     dedupe_window: [
       type: :pos_integer,
@@ -119,7 +135,8 @@ defmodule AshFeatureFlags.Instance do
         capabilities: store_mod.capabilities(store_state),
         cache: cache_mod,
         cache_state: cache_state,
-        propagation: Enum.map(propagation, fn {mod, o} -> {mod, Keyword.put(o, :instance, instance)} end),
+        propagation:
+          Enum.map(propagation, fn {mod, o} -> {mod, Keyword.put(o, :instance, instance)} end),
         ttl: opts[:ttl],
         negative_ttl: opts[:negative_ttl],
         evaluation_ttl: opts[:evaluation_ttl],
@@ -156,8 +173,12 @@ defmodule AshFeatureFlags.Instance do
   @spec runtime!(module()) :: %Runtime{}
   def runtime!(instance) do
     case :persistent_term.get({AshFeatureFlags, instance}, nil) do
-      nil -> raise ArgumentError, "#{inspect(instance)} is not started; add it to your supervision tree"
-      runtime -> runtime
+      nil ->
+        raise ArgumentError,
+              "#{inspect(instance)} is not started; add it to your supervision tree"
+
+      runtime ->
+        runtime
     end
   end
 
@@ -213,7 +234,8 @@ defmodule AshFeatureFlags.Instance do
     if :remote_evaluation in rt.capabilities do
       case remote_evaluations(rt, ctx) do
         {:ok, evaluations} ->
-          Map.get(evaluations, key) || Evaluation.error(key, :flag_not_found, "flag #{key} not found")
+          Map.get(evaluations, key) ||
+            Evaluation.error(key, :flag_not_found, "flag #{key} not found")
 
         {:error, error} ->
           Evaluation.error(key, :provider_error, format_error(error))
@@ -257,14 +279,22 @@ defmodule AshFeatureFlags.Instance do
   end
 
   # a %Flag{} override is evaluated with the caller's context (rules, rollouts)
-  defp override_evaluation(key, %Flag{} = flag, ctx), do: Evaluator.evaluate(%{flag | key: key}, ctx)
+  defp override_evaluation(key, %Flag{} = flag, ctx),
+    do: Evaluator.evaluate(%{flag | key: key}, ctx)
 
   defp override_evaluation(key, value, _ctx) do
-    %Evaluation{key: key, value: value, variant: "override", reason: :static, metadata: %{override: true}}
+    %Evaluation{
+      key: key,
+      value: value,
+      variant: "override",
+      reason: :static,
+      metadata: %{override: true}
+    }
   end
 
   @doc "Fetches one flag definition through the cache."
-  @spec fetch_flag(module() | %Runtime{}, String.t() | atom(), term()) :: {:ok, Flag.t()} | {:error, term()}
+  @spec fetch_flag(module() | %Runtime{}, String.t() | atom(), term()) ::
+          {:ok, Flag.t()} | {:error, term()}
   def fetch_flag(%Runtime{} = rt, key, %Context{} = ctx) do
     cache_key = {:flag, ctx.tenant, key}
 
@@ -277,9 +307,14 @@ defmodule AshFeatureFlags.Instance do
 
       _ ->
         result =
-          :telemetry.span([:ash_feature_flags, :store, :fetch], %{instance: rt.instance, key: key}, fn ->
-            {safe_store(fn -> store_fetch(rt, key, ctx) end), %{instance: rt.instance, key: key}}
-          end)
+          :telemetry.span(
+            [:ash_feature_flags, :store, :fetch],
+            %{instance: rt.instance, key: key},
+            fn ->
+              {safe_store(fn -> store_fetch(rt, key, ctx) end),
+               %{instance: rt.instance, key: key}}
+            end
+          )
 
         case result do
           {:ok, flag} ->
@@ -328,7 +363,8 @@ defmodule AshFeatureFlags.Instance do
       _ ->
         result =
           :telemetry.span([:ash_feature_flags, :store, :list], %{instance: rt.instance}, fn ->
-            {safe_store(fn -> rt.store.list_flags(rt.store_state, ctx) end), %{instance: rt.instance}}
+            {safe_store(fn -> rt.store.list_flags(rt.store_state, ctx) end),
+             %{instance: rt.instance}}
           end)
 
         case result do
@@ -353,9 +389,14 @@ defmodule AshFeatureFlags.Instance do
 
       _ ->
         result =
-          :telemetry.span([:ash_feature_flags, :store, :evaluate_all], %{instance: rt.instance}, fn ->
-            {safe_store(fn -> rt.store.evaluate_all(rt.store_state, ctx) end), %{instance: rt.instance}}
-          end)
+          :telemetry.span(
+            [:ash_feature_flags, :store, :evaluate_all],
+            %{instance: rt.instance},
+            fn ->
+              {safe_store(fn -> rt.store.evaluate_all(rt.store_state, ctx) end),
+               %{instance: rt.instance}}
+            end
+          )
 
         case result do
           {:ok, evaluations} when is_map(evaluations) ->
@@ -491,7 +532,8 @@ defmodule AshFeatureFlags.Instance do
     end
   end
 
-  defp stale?(rt, %Event{key: key, version: version, tenant: tenant}) when is_binary(key) and is_integer(version) do
+  defp stale?(rt, %Event{key: key, version: version, tenant: tenant})
+       when is_binary(key) and is_integer(version) do
     case cache_get(rt, {:flag, tenant, key}) do
       {:ok, %Flag{version: cached}} when is_integer(cached) -> cached > version
       _ -> false
@@ -550,11 +592,17 @@ defmodule AshFeatureFlags.Instance do
   defp cache_get(rt, key) do
     case rt.cache.get(rt.cache_state, key) do
       {:ok, _} = hit ->
-        :telemetry.execute([:ash_feature_flags, :cache, :hit], %{count: 1}, %{instance: rt.instance})
+        :telemetry.execute([:ash_feature_flags, :cache, :hit], %{count: 1}, %{
+          instance: rt.instance
+        })
+
         hit
 
       :miss ->
-        :telemetry.execute([:ash_feature_flags, :cache, :miss], %{count: 1}, %{instance: rt.instance})
+        :telemetry.execute([:ash_feature_flags, :cache, :miss], %{count: 1}, %{
+          instance: rt.instance
+        })
+
         :miss
     end
   catch
@@ -574,7 +622,10 @@ defmodule AshFeatureFlags.Instance do
   end
 
   defp log_error(instance, where, error, return) do
-    Logger.warning("[ash_feature_flags] #{inspect(instance)} #{inspect(where)} failed: #{format_error(error)}")
+    Logger.warning(
+      "[ash_feature_flags] #{inspect(instance)} #{inspect(where)} failed: #{format_error(error)}"
+    )
+
     return
   end
 

@@ -71,7 +71,8 @@ if Code.ensure_loaded?(Absinthe) do
       mode = Keyword.get(opts, :mode, :origin)
 
       unless mode in @modes do
-        raise ArgumentError, "#{inspect(__MODULE__)} :mode must be one of #{inspect(@modes)}, got: #{inspect(mode)}"
+        raise ArgumentError,
+              "#{inspect(__MODULE__)} :mode must be one of #{inspect(@modes)}, got: #{inspect(mode)}"
       end
 
       %{
@@ -112,7 +113,10 @@ if Code.ensure_loaded?(Absinthe) do
 
         :ok
       else
-        Logger.debug("[ash_feature_flags] Absinthe.Subscription is not running for #{inspect(pubsub)}; event skipped")
+        Logger.debug(
+          "[ash_feature_flags] Absinthe.Subscription is not running for #{inspect(pubsub)}; event skipped"
+        )
+
         :skipped
       end
     end
@@ -121,11 +125,20 @@ if Code.ensure_loaded?(Absinthe) do
     def init(opts) do
       instance = Keyword.fetch!(opts, :instance)
       :ok = AshFeatureFlags.Subscribers.subscribe(instance, :all)
-      {:ok, %{instance: instance, pubsub: Keyword.fetch!(opts, :pubsub), mode: Keyword.fetch!(opts, :mode)}}
+
+      {:ok,
+       %{
+         instance: instance,
+         pubsub: Keyword.fetch!(opts, :pubsub),
+         mode: Keyword.fetch!(opts, :mode)
+       }}
     end
 
     @impl GenServer
-    def handle_info({:ash_feature_flags, instance, %Event{} = event}, %{instance: instance} = state) do
+    def handle_info(
+          {:ash_feature_flags, instance, %Event{} = event},
+          %{instance: instance} = state
+        ) do
       if state.mode == :every_node or to_string(event.origin) == to_string(node()) do
         try do
           publish(state.pubsub, %{event | instance: instance}, state.mode)
