@@ -1,0 +1,24 @@
+{
+  // Builds priv/static/*.ts into .js + .d.ts next to the sources:
+  //   tsc -p test/js/tsconfig.json
+  // and type-checks them with `tsc -p test/js/tsconfig.json --noEmit`.
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "declaration": true,
+    "removeComments": false,
+    "skipLibCheck": false,
+    "types": [],
+    "rootDir": "../../priv/static",
+    "outDir": "../../priv/static",
+    "paths": { "react": ["./types/react/index.d.ts"] }
+  },
+  "files": ["../../priv/static/ash_feature_flags.ts", "../../priv/static/ash_feature_flags_react.ts"]
+}
