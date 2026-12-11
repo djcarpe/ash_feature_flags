@@ -510,6 +510,16 @@ defmodule AshFeatureFlags.Instance do
   end
 
   defp invalidate(rt, %Event{key: key, tenant: tenant}) do
+    # Remote evaluations are cached per tenant and context, and a provider-side
+    # change affects every tenant, so for remote stores any change clears the cache.
+    if :remote_evaluation in rt.capabilities do
+      try do
+        rt.cache.clear(rt.cache_state)
+      catch
+        kind, error -> log_error(rt.instance, :cache_clear, {kind, error}, :ok)
+      end
+    end
+
     cache_delete(rt, {:flags, tenant})
     cache_delete(rt, {:generation, tenant})
     if key, do: cache_delete(rt, {:flag, tenant, key})
