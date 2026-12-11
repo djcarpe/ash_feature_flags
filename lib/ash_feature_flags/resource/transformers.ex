@@ -71,7 +71,9 @@ defmodule AshFeatureFlags.Resource.Transformers.AddFlagFields do
     )
     |> Builder.add_new_attribute(:variants, :map,
       allow_nil?: false,
-      default: %{"on" => true, "off" => false},
+      # A function default: the migration generators cannot express a non-empty
+      # map as a column default and would warn on every `mix ash.codegen`.
+      default: &AshFeatureFlags.Resource.default_variants/0,
       public?: true,
       description: "Variant name => value."
     )
@@ -149,7 +151,11 @@ defmodule AshFeatureFlags.Resource.Transformers.AddFlagFields do
       primary? = fn type -> not Enum.any?(Ash.Resource.Info.actions(dsl), &(&1.type == type and &1.primary?)) end
 
       dsl
-      |> Builder.add_new_action(:read, :read, primary?: primary?.(:read))
+      |> Builder.add_new_action(:read, :read,
+        primary?: primary?.(:read),
+        # Optional pagination; keyset also lets bulk updates/destroys stream.
+        pagination: Builder.build_pagination(keyset?: true, offset?: true, required?: false, countable: true)
+      )
       |> Builder.add_new_action(:read, :by_key, get_by: [:key])
       |> Builder.add_new_action(:create, :create,
         primary?: primary?.(:create),

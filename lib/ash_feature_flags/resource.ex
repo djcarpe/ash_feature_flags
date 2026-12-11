@@ -96,6 +96,10 @@ defmodule AshFeatureFlags.Resource do
   def writable_fields,
     do: [:key, :description, :enabled, :kind, :variants, :default_variant, :off_variant, :rollout, :rules, :salt, :tags, :metadata]
 
+  @doc "The variants a flag gets when none are given: `%{\"on\" => true, \"off\" => false}`."
+  @spec default_variants() :: map()
+  def default_variants, do: %{"on" => true, "off" => false}
+
   @doc "Every field that makes up a flag definition."
   def flag_fields,
     do: writable_fields() ++ [:archived, :version, :updated_at]
