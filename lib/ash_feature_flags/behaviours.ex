@@ -11,12 +11,25 @@ defmodule AshFeatureFlags.Store do
   module). Its state is kept in `:persistent_term`, so it must be cheap to copy
   and must not change after start; processes the store needs are returned from
   `children/2`.
+
+  Stores whose results depend on read authorization must advertise
+  `:actor_authorization`. The instance then bypasses result cache reads and
+  writes for definitions, missing flags, lists and remote evaluations, so each
+  request reaches the store's authorization checks. Actor identity alone is
+  not a safe cache key: permissions can change without changing the actor or
+  publishing a flag event. Composite stores must propagate this capability
+  from every child, including nested composites.
+
+  Stores without this capability retain the normal cache behavior. Such
+  stores must return authorization-independent definitions; remote evaluation
+  results may depend on the context and use the separate context-keyed cache.
   """
 
   alias AshFeatureFlags.{Context, Evaluation, Flag}
 
   @type state :: term()
-  @type capability :: :list | :write | :local_evaluation | :remote_evaluation | :watch
+  @type capability ::
+          :list | :write | :local_evaluation | :remote_evaluation | :watch | :actor_authorization
 
   @callback init(keyword()) :: {:ok, state()} | {:error, term()}
   @callback capabilities(state()) :: [capability()]

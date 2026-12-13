@@ -25,6 +25,10 @@ defmodule AshFeatureFlags.Store.Composite do
       the same key in later stores. `:flag_not_found` results never shadow.
       Otherwise it is a local-evaluation store and the instance evaluates the
       definitions.
+    * If any sub-store advertises `:actor_authorization`, the instance bypasses
+      caching for the entire composite result, including remote evaluations.
+      This also applies to nested composites, because capabilities are merged
+      recursively. Authorization-independent composites retain normal caching.
     * `fetch_flag/3` returns the first definition found; `list_flags/2` is the
       union, first store wins per key.
     * A failing sub-store is skipped (and logged); the call only fails when

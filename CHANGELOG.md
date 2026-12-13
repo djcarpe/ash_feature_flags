@@ -2,6 +2,11 @@
 
 ## 0.1.0 (unreleased)
 
+Fix actor isolation for authorized `Store.Ash` reads: bypass definition, list,
+negative and remote-evaluation result caching when read authorization is enabled,
+including through nested composites. Permission changes are checked on every
+subsequent read. Authorization-independent stores keep their existing caching.
+
 First version: the flag model and evaluator, the `AshFeatureFlags.Resource` and
 `AshFeatureFlags.AuditResource` extensions, stores (Ash, memory, LaunchDarkly,
 Unleash, Flagsmith, PostHog, OFREP, OpenFeature, composite), caches (ETS,
