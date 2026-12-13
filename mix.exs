@@ -76,6 +76,7 @@ defmodule AshFeatureFlags.MixProject do
     {:igniter, "~> 0.6", optional: true},
 
     # Test-only
+    {:simple_sat, "~> 0.1 and >= 0.1.1", only: :test},
     {:stream_data, "~> 1.1", only: [:dev, :test]},
     {:lazy_html, ">= 0.1.0", only: :test},
     {:bandit, "~> 1.5", only: :test},

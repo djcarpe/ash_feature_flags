@@ -90,6 +90,25 @@ In tests, override flags per process (works with async tests and Tasks):
 AshFeatureFlags.Testing.with_flags(MyApp.Flags, %{"new_checkout" => true}, fn -> ... end)
 ```
 
+### Read authorization and caching
+
+`Store.Ash` treats definitions as configuration and defaults to `authorize?: false`.
+To apply the resource's read policies for each evaluation's actor, configure
+`store: {AshFeatureFlags.Store.Ash, resource: MyApp.FeatureFlags.Flag, authorize?: true}`.
+
+Authorized stores bypass instance caching for definitions, missing flags, lists
+and evaluations. Every call reaches Ash, so another actor's read cannot grant or
+hide access and a permission change does not require a flag event or cache refresh.
+Actor-specific cache keys would still retain stale permissions for the same actor.
+An already-running read follows the resource's normal authorization and transaction
+semantics.
+
+A `Store.Composite` containing any authorized store also bypasses caching of its
+combined results, including when it contains remote providers or nested composites.
+Authorization-independent stores and composites retain their caches, TTLs and
+event invalidation. Custom stores that authorize reads must advertise the
+`:actor_authorization` capability; see `AshFeatureFlags.Store`.
+
 ## Front-ends
 
 ```elixir

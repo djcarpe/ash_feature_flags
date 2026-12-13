@@ -292,7 +292,7 @@ defmodule AshFeatureFlags.Instance do
     }
   end
 
-  @doc "Fetches one flag definition through the cache."
+  @doc "Fetches one flag definition, bypassing the cache when the store authorizes reads."
   @spec fetch_flag(module() | %Runtime{}, String.t() | atom(), term()) ::
           {:ok, Flag.t()} | {:error, term()}
   def fetch_flag(%Runtime{} = rt, key, %Context{} = ctx) do
@@ -349,7 +349,10 @@ defmodule AshFeatureFlags.Instance do
     end
   end
 
-  @doc "Lists flag definitions (archived ones included) through the cache, sorted by key."
+  @doc """
+  Lists flag definitions (archived ones included), sorted by key. Bypasses the
+  cache when the store authorizes reads.
+  """
   @spec list_flags(module(), term(), %Runtime{} | nil) :: {:ok, [Flag.t()]} | {:error, term()}
   def list_flags(instance, ctx \\ [], rt \\ nil) do
     rt = rt || runtime!(instance)
@@ -380,6 +383,14 @@ defmodule AshFeatureFlags.Instance do
   end
 
   defp remote_evaluations(rt, ctx) do
+    if cacheable?(rt) do
+      cached_remote_evaluations(rt, ctx)
+    else
+      load_remote_evaluations(rt, ctx)
+    end
+  end
+
+  defp cached_remote_evaluations(rt, ctx) do
     generation = generation(rt, ctx.tenant)
     cache_key = {:evaluations, ctx.tenant, generation, Context.hash(ctx)}
 
@@ -388,17 +399,7 @@ defmodule AshFeatureFlags.Instance do
         {:ok, Map.new(evaluations, fn {k, e} -> {k, %{e | reason: cached_reason(e.reason)}} end)}
 
       _ ->
-        result =
-          :telemetry.span(
-            [:ash_feature_flags, :store, :evaluate_all],
-            %{instance: rt.instance},
-            fn ->
-              {safe_store(fn -> rt.store.evaluate_all(rt.store_state, ctx) end),
-               %{instance: rt.instance}}
-            end
-          )
-
-        case result do
+        case load_remote_evaluations(rt, ctx) do
           {:ok, evaluations} when is_map(evaluations) ->
             cache_put(rt, cache_key, evaluations, rt.evaluation_ttl)
             {:ok, evaluations}
@@ -407,6 +408,17 @@ defmodule AshFeatureFlags.Instance do
             error
         end
     end
+  end
+
+  defp load_remote_evaluations(rt, ctx) do
+    :telemetry.span(
+      [:ash_feature_flags, :store, :evaluate_all],
+      %{instance: rt.instance},
+      fn ->
+        {safe_store(fn -> rt.store.evaluate_all(rt.store_state, ctx) end),
+         %{instance: rt.instance}}
+      end
+    )
   end
 
   # Remote evaluations are cached per context, so they cannot be deleted one by
@@ -589,28 +601,39 @@ defmodule AshFeatureFlags.Instance do
 
   # -- cache helpers that never raise -------------------------------------------
 
+  # Authorization must run for every caller, including when the same actor's
+  # permissions change. Ignore existing entries as well as skipping writes:
+  # shared caches may still contain results from before authorization was enabled.
+  # This also keeps stale?/2 from trusting an old privileged definition when
+  # deciding whether to deliver a remote event. Invalidation remains enabled.
+  defp cacheable?(rt), do: :actor_authorization not in rt.capabilities
+
   defp cache_get(rt, key) do
-    case rt.cache.get(rt.cache_state, key) do
-      {:ok, _} = hit ->
-        :telemetry.execute([:ash_feature_flags, :cache, :hit], %{count: 1}, %{
-          instance: rt.instance
-        })
+    if cacheable?(rt) do
+      case rt.cache.get(rt.cache_state, key) do
+        {:ok, _} = hit ->
+          :telemetry.execute([:ash_feature_flags, :cache, :hit], %{count: 1}, %{
+            instance: rt.instance
+          })
 
-        hit
+          hit
 
-      :miss ->
-        :telemetry.execute([:ash_feature_flags, :cache, :miss], %{count: 1}, %{
-          instance: rt.instance
-        })
+        :miss ->
+          :telemetry.execute([:ash_feature_flags, :cache, :miss], %{count: 1}, %{
+            instance: rt.instance
+          })
 
-        :miss
+          :miss
+      end
+    else
+      :miss
     end
   catch
     kind, error -> log_error(rt.instance, :cache_get, {kind, error}, :miss)
   end
 
   defp cache_put(rt, key, value, ttl) do
-    rt.cache.put(rt.cache_state, key, value, ttl)
+    if cacheable?(rt), do: rt.cache.put(rt.cache_state, key, value, ttl), else: :ok
   catch
     kind, error -> log_error(rt.instance, :cache_put, {kind, error}, :ok)
   end

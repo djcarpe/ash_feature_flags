@@ -125,7 +125,7 @@ Errors never raise on the hot path: a failing store returns an `:error` evaluati
 
 ```elixir
 @callback init(keyword) :: {:ok, state} | {:error, term}
-@callback capabilities(state) :: [:list | :write | :local_evaluation | :remote_evaluation | :watch]
+@callback capabilities(state) :: [:list | :write | :local_evaluation | :remote_evaluation | :watch | :actor_authorization]
 @callback fetch_flag(state, key, Context.t()) :: {:ok, Flag.t()} | {:error, :not_found | term}
 @callback list_flags(state, Context.t()) :: {:ok, [Flag.t()]} | {:error, term}
 @callback evaluate(state, key, Context.t()) :: {:ok, Evaluation.t()} | {:error, term}   # optional
@@ -237,7 +237,21 @@ Generic actions `:evaluate`/`:evaluate_all` are exposed with `queries do action 
 | `Cache.Nebulex` | uses a host Nebulex cache module, giving access to every Nebulex adapter (local, partitioned, replicated, Redis, Memcached ...) |
 | `Cache.Tiered` | L1 (usually ETS) in front of L2 (usually Redis/Valkey); reads fill L1, deletes hit both |
 
-Keys: `{:flag, tenant, key}`, `{:flags, tenant}`, `{:eval, tenant, key, context_hash}`. Values cached are `%Flag{}` structs, flag lists, `:not_found` (negative caching with `negative_ttl`) and remote evaluations.
+Keys: `{:flag, tenant, key}`, `{:flags, tenant}`, `{:evaluations, tenant, generation, context_hash}`. Values cached are `%Flag{}` structs, flag lists, `:not_found` (negative caching with `negative_ttl`) and remote evaluations.
+
+Stores advertising `:actor_authorization` bypass all instance result cache reads
+and writes. `Store.Ash` advertises it when `authorize?` is enabled, and composites
+propagate it from any child (including nested composites and combinations with
+remote providers). Positive definitions, filtered misses, empty lists and remote
+evaluation results must all be reauthorized per request. Actor identity or a
+context hash cannot capture permission changes that happen outside flag writes.
+Previously cached entries are ignored, including by the stale-event check;
+remote events still invalidate entries and reach subscribers. Authorization of
+an in-flight read follows the underlying store's transaction semantics.
+
+Stores without this capability retain the keys, TTLs, negative caching and
+invalidation behavior described above. Read authorization does not affect the
+store's write authorization settings.
 
 ### 2.9 LiveView management page
 

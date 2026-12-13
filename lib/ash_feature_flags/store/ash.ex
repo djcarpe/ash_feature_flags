@@ -14,7 +14,8 @@ defmodule AshFeatureFlags.Store.Ash do
     * `:read_action` - read action used to load flags (default: primary read).
     * `:authorize?` - authorize reads with the evaluation context's actor
       (default `false`: flag definitions are configuration, and evaluation
-      results are what users see).
+      results are what users see). Enabling this bypasses the instance's result
+      cache, including negative entries and lists, so every read is authorized.
     * `:actor` - actor used for reads when `authorize?` is true and none is in
       the context.
 
@@ -24,6 +25,12 @@ defmodule AshFeatureFlags.Store.Ash do
   goes through the resource's notifier and reaches every bound instance.
 
   Multitenancy: the context's `tenant` is passed to every read and write.
+
+  Authorized reads advertise the `:actor_authorization` store capability.
+  Composites containing this store also bypass result caching, including
+  remote evaluations. Permission changes visible to the policy take effect on
+  subsequent reads without a flag change event or a cache refresh. Authorization
+  of an already-running read still follows Ash and the resource's data layer.
   """
 
   @behaviour AshFeatureFlags.Store
@@ -56,7 +63,11 @@ defmodule AshFeatureFlags.Store.Ash do
   end
 
   @impl true
-  def capabilities(_), do: [:list, :write, :local_evaluation]
+  def capabilities(state) do
+    capabilities = [:list, :write, :local_evaluation]
+
+    if state.authorize?, do: [:actor_authorization | capabilities], else: capabilities
+  end
 
   @impl true
   def children(state, instance) do
